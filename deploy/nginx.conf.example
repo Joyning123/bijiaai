@@ -1,0 +1,18 @@
+# 宝塔面板 / 1Panel / 原生 Nginx 反向代理配置示例
+# 在宝塔或 1Panel 里新建一个纯静态/反代站点，绑好你的新域名并申请免费 SSL 证书，然后添加反向代理指向 http://127.0.0.1:13080 即可，与你服务器上现有其他网站完全互不干扰！
+
+server {
+    listen 80;
+    server_name your-domain.com www.your-domain.com;
+
+    location / {
+        proxy_pass http://127.0.0.1:13080;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}

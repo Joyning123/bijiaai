@@ -1,0 +1,28 @@
+services:
+  airadar:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: airadar-isolated
+    restart: unless-stopped
+    # 核心隔离 1：仅绑定在宿主机本地回环地址 127.0.0.1 的冷门高端口 13080
+    # 绝不占用宿主机现有的 80 / 443 / 3000 / 3306 / 5432 端口，外网也无法绕过 Nginx 直扫该端口
+    ports:
+      - "127.0.0.1:13080:3000"
+    environment:
+      - NODE_ENV=production
+      - DATABASE_URL=file:/app/data/airadar.db
+      - NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL:-https://your-domain.com}
+      - ADMIN_TOKEN=${ADMIN_TOKEN:-change_this_strong_password}
+    # 核心隔离 2：所有持久化数据仅存放在当前项目目录下的 ./data 文件夹，不污染宿主机任何系统目录
+    volumes:
+      - ./data:/app/data
+    # 核心隔离 3：硬性限制 CPU 与内存上限，防止构建或爬虫抢占你服务器上其他老项目的资源
+    mem_limit: 512m
+    cpus: 0.8
+    networks:
+      - airadar-private-net
+
+networks:
+  airadar-private-net:
+    driver: bridge

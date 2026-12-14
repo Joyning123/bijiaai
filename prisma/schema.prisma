@@ -1,0 +1,218 @@
+// Prisma Schema - AI 价格雷达 (AIRadar)
+// 本地开发默认 SQLite；线上云服务器改为 provider = "postgresql" 即可无缝迁移。
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// 1. 标准 AI 订阅/服务 SKU 表（支持后台自由增删改与配置归类关键词）
+model Product {
+  id                String          @id @default(cuid())
+  slug              String          @unique
+  name              String
+  brand             String
+  category          String
+  officialPriceCny  Float
+  officialPriceNote String
+  lowRegionNote     String?
+  summary           String
+  keywords          String          // 自动归类匹配词（JSON 数组或逗号分隔）
+  excludeKeywords   String          @default("[]")
+  sortOrder         Int             @default(0)
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  offers            Offer[]
+  snapshots         PriceSnapshot[]
+  articles          Article[]
+}
+
+// 2. 第三方卡网 / 抓取源配置表（支持后台随时新增、编辑网址、自定义 CSS/JSON 提取规则、启停）
+model Source {
+  id              String    @id @default(cuid())
+  name            String
+  baseUrl         String
+  scrapeUrl       String
+  adapterType     String    @default("auto") // auto | dujiaoka | acgfaka | json_api | custom_rule | firecrawl
+  scrapeConfig    String?   // 可选高级自定义规则 JSON：{ itemSelector, titleSelector, priceSelector, stockSelector }
+  affParam        String?
+  merchantContact String?
+  isSponsored     Boolean   @default(false)
+  firstSeenAt     DateTime  @default(now())
+  lastCollectedAt DateTime?
+  lastStatus      String    @default("idle")
+  lastError       String?
+  enabled         Boolean   @default(true)
+  createdAt       DateTime  @default(now())
+
+  offers          Offer[]
+}
+
+// 3. 渠道实时商品报价表
+model Offer {
+  id           String   @id @default(cuid())
+  sourceId     String
+  productId    String?
+  rawTitle     String
+  priceCny     Float
+  inStock      Boolean  @default(true)
+  stockCount   Int?
+  deliveryType String   @default("自动发货")
+  tags         String   @default("[]")
+  riskNote     String?
+  targetUrl    String
+  isBait       Boolean  @default(false)
+  baitReason   String?
+  clickCount   Int      @default(0)
+  updatedAt    DateTime @updatedAt
+  createdAt    DateTime @default(now())
+
+  source       Source   @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  product      Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@unique([sourceId, rawTitle])
+}
+
+// 4. 历史价格趋势快照表
+model PriceSnapshot {
+  id              String   @id @default(cuid())
+  productId       String
+  dateStr         String
+  minPriceCny     Float
+  medianPriceCny  Float
+  inStockChannels Int
+  createdAt       DateTime @default(now())
+
+  product         Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, dateStr])
+}
+
+// 5. 综合 AI 资讯 RSS 抓取源配置表（后台可自由增删改启停 RSS 订阅源）
+model RssFeed {
+  id              String    @id @default(cuid())
+  name            String
+  url             String
+  category        String    @default("海外AI快讯")
+  enabled         Boolean   @default(true)
+  lastCollectedAt DateTime?
+  createdAt       DateTime  @default(now())
+}
+
+// 6. 综合 AI 资讯 & 选品避坑指南表
+model Article {
+  id               String   @id @default(cuid())
+  slug             String   @unique
+  title            String
+  category         String
+  summary          String
+  contentMd        String
+  relatedProductId String?
+  sourceUrl        String?
+  publishedAt      DateTime @default(now())
+
+  relatedProduct   Product? @relation(fields: [relatedProductId], references: [id], onDelete: SetNull)
+}
+
+// 7. 跑付号台行情表（后台可新增、编辑价格/联系方式、切换状态）
+model PaofuBoard {
+  id           String   @id @default(cuid())
+  platform     String
+  name         String
+  status       String   @default("收量中")
+  priceSummary String
+  unitPriceCny Float
+  settlement   String   @default("24H 随时结算")
+  bizType      String   @default("Coding / 蒸馏")
+  models       String
+  plans        String
+  requirement  String
+  targetUrl    String?
+  contact      String
+  isVerified   Boolean  @default(true)
+  sortOrder    Int      @default(0)
+  updatedAt    DateTime @updatedAt
+  createdAt    DateTime @default(now())
+}
+
+// 7.5 API 中转站实时监测与倍率比价表（复刻 zhihop.com + priceai 中转 API 榜，后台可随时增删改与真实测速探活）
+model ApiRelay {
+  id              String    @id @default(cuid())
+  name            String    // 中转站名称
+  baseUrl         String    // 站点主页或控制台链接
+  probeUrl        String    // 实时心跳探活地址（如 https://xxx.com/api/status 或站点首页）
+  rechargeRateCny Float     @default(2.0) // 充值系数：充 1 美金刀额度需要多少人民币（例如 ¥1.8/刀；官方基准为 ¥7.25/刀）
+  claudeRatio     Float     @default(1.0) // Claude 模型倍率（1.0 代表官倍 1:1）
+  gptRatio        Float     @default(1.0) // GPT / Codex 模型倍率
+  geminiRatio     Float     @default(1.0) // Gemini 模型倍率
+  modelsSupported String    // 支持模型家族标签，逗号分隔：Claude, GPT, Gemini, DeepSeek, Grok
+  channelSource   String    @default("官方直连 / 企业混池") // 线路来源披露：如 "官转直连" / "逆向+官转分流" / "AWS Bedrock"
+  freeCreditNote  String?   // 注册福利，如 "注册送 $0.5 测速额度"
+  affInviteParam  String?   // AFF 邀请码参数，如 "aff=a8F2"（跳转注册自动拼接）
+  contact         String?   // 中转站售后群或站长客服
+  isFeatured      Boolean   @default(false) // 是否推荐置顶（你可以把自己的中转站设为推荐置顶！）
+  onlineStatus    String    @default("online") // online | slow | offline
+  latencyMs       Int       @default(180) // 最近一次真实 HTTP 探活响应延迟 (ms)
+  uptimePct       Float     @default(99.5) // 可用率百分比
+  totalProbes     Int       @default(20)
+  successProbes   Int       @default(20)
+  clickCount      Int       @default(0)
+  enabled         Boolean   @default(true)
+  lastProbedAt    DateTime?
+  updatedAt       DateTime  @updatedAt
+  createdAt       DateTime  @default(now())
+}
+
+// 8. 全站联系方式、公告与抓取插件密钥设置表（后台一键修改，免改服务器配置文件）
+model SiteSetting {
+  id                 String   @id @default("default")
+  siteName           String   @default("AI 价格雷达")
+  telegramUser       String   @default("@airadar_admin")
+  telegramGroup      String   @default("https://t.me/airadar_official")
+  qqGroup            String   @default("645070979")
+  wechatId           String   @default("AIRadar_Service")
+  wechatQrUrl        String   @default("") // 可选：客服微信二维码图片链接
+  contactEmail       String   @default("bd@airadar.cc")
+  contactNote        String   @default("工作时间 09:30 - 23:30 在线，支持渠道收录、广告投放与大额跑付撮合。")
+  announcement       String   @default("全网 AI 订阅底价每 20 分钟自动巡检去噪 · 闲置 Claude Max / Gemini Ultra 额度可前往【跑付收量】查看今日回收单价")
+  autoCollectEnabled Boolean  @default(true)
+  autoCollectMinutes Int      @default(20)
+  firecrawlApiKey    String   @default("")
+  firecrawlBaseUrl   String   @default("https://api.firecrawl.dev")
+  llmApiKey          String   @default("")
+  llmApiBaseUrl      String   @default("https://api.deepseek.com/v1")
+  llmModel           String   @default("deepseek-chat")
+  updatedAt          DateTime @updatedAt
+}
+
+// 9. 采集运行日志表
+model CollectLog {
+  id          String   @id @default(cuid())
+  taskType    String
+  targetName  String
+  adapterUsed String
+  itemsFound  Int      @default(0)
+  baitCount   Int      @default(0)
+  status      String
+  message     String
+  durationMs  Int      @default(0)
+  createdAt   DateTime @default(now())
+}
+
+// 10. 渠道 / 跑付号台自助提交申请表
+model Submission {
+  id           String   @id @default(cuid())
+  subType      String   @default("shop")
+  shopName     String
+  shopUrl      String
+  templateType String
+  contact      String
+  note         String?
+  status       String   @default("pending")
+  createdAt    DateTime @default(now())
+}
