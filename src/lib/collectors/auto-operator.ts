@@ -119,7 +119,7 @@ export async function pushAllUrlsToIndexNow() {
     prisma.product.findMany({ select: { slug: true } }),
     prisma.article.findMany({
       select: { slug: true },
-      take: 60,
+      take: 500,
       orderBy: { publishedAt: "desc" },
     }),
   ]);
