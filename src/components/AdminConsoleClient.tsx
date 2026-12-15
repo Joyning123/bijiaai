@@ -89,6 +89,7 @@ interface PaofuRow {
   models: string;
   plans: string;
   requirement: string;
+  targetUrl?: string | null;
   contact: string;
 }
 
@@ -200,6 +201,7 @@ export function AdminConsoleClient() {
   const [pfUnitPrice, setPfUnitPrice] = useState("3.6");
   const [pfSettlement, setPfSettlement] = useState("24H 随时结算 · USDT/支付宝");
   const [pfPlans, setPfPlans] = useState("Pro, Team, Max 5x, Max 20x");
+  const [pfTargetUrl, setPfTargetUrl] = useState("");
   const [pfContact, setPfContact] = useState("");
   const [pfRequirement, setPfRequirement] = useState("");
 
@@ -605,6 +607,7 @@ export function AdminConsoleClient() {
         unitPriceCny: parseFloat(pfUnitPrice) || 3.0,
         settlement: pfSettlement,
         plans: pfPlans,
+        targetUrl: pfTargetUrl.trim() || null,
         contact: pfContact,
         requirement: pfRequirement,
       }),
@@ -612,6 +615,7 @@ export function AdminConsoleClient() {
     if (res.ok) {
       setEditingPaofuId(null);
       setPfName("");
+      setPfTargetUrl("");
       setPfContact("");
       setPfRequirement("");
       setMsg("✅ 跑付号台信息与对接联系方式已保存！");
@@ -627,6 +631,7 @@ export function AdminConsoleClient() {
     setPfUnitPrice(String(b.unitPriceCny));
     setPfSettlement(b.settlement);
     setPfPlans(b.plans);
+    setPfTargetUrl(b.targetUrl || "");
     setPfContact(b.contact);
     setPfRequirement(b.requirement);
   }
@@ -2426,6 +2431,7 @@ export function AdminConsoleClient() {
                 >
                   <option value="Claude">Claude</option>
                   <option value="Gemini">Gemini</option>
+                  <option value="豆包">豆包</option>
                   <option value="OpenAI">OpenAI</option>
                 </select>
               </div>
@@ -2491,13 +2497,26 @@ export function AdminConsoleClient() {
               </div>
             </div>
 
-            <div>
-              <label className="block font-semibold text-slate-700 mb-1">详细上号说明</label>
-              <input
-                value={pfRequirement}
-                onChange={(e) => setPfRequirement(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2"
-              />
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">
+                  专属注册/邀请返佣链接（选填，填后前台显示「立即注册托管出租」按钮）
+                </label>
+                <input
+                  value={pfTargetUrl}
+                  onChange={(e) => setPfTargetUrl(e.target.value)}
+                  placeholder="如 https://jeecash.ai/signup?code=..."
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">详细上号说明</label>
+                <input
+                  value={pfRequirement}
+                  onChange={(e) => setPfRequirement(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2"
+                />
+              </div>
             </div>
 
             <button

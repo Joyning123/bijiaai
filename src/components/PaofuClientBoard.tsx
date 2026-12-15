@@ -6,10 +6,12 @@ import {
   Check,
   Clock,
   Copy,
+  ExternalLink,
   Info,
   MessageCircle,
   PlusCircle,
   QrCode,
+  Sparkles,
   X,
 } from "lucide-react";
 
@@ -49,10 +51,8 @@ export function PaofuClientBoard({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [activeModal, setActiveModal] = useState<PaofuBoardItem | null>(null);
 
-  const platforms = ["ALL", "Claude", "Gemini", "OpenAI"].filter(
-    (p) =>
-      p === "ALL" || boards.some((b) => b.platform.toLowerCase() === p.toLowerCase())
-  );
+  const dynamicPlatforms = Array.from(new Set(boards.map((b) => b.platform)));
+  const platforms = ["ALL", ...dynamicPlatforms];
 
   const filtered = boards.filter((b) => {
     if (platform !== "ALL" && b.platform.toLowerCase() !== platform.toLowerCase()) {
@@ -141,10 +141,17 @@ export function PaofuClientBoard({
               className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs hover:border-blue-400 hover:shadow-md transition"
             >
               <div className="space-y-3.5">
-                <div className="flex items-center justify-between">
-                  <span className="rounded-md bg-slate-100 border border-slate-200 px-2.5 py-0.5 text-xs font-bold text-slate-800">
-                    {b.platform}
-                  </span>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <span className="rounded-md bg-slate-100 border border-slate-200 px-2.5 py-0.5 text-xs font-bold text-slate-800">
+                      {b.platform}
+                    </span>
+                    {b.targetUrl && (
+                      <span className="inline-flex items-center gap-1 rounded-md bg-blue-50 border border-blue-200 px-2 py-0.5 text-[11px] font-bold text-blue-700">
+                        <Sparkles className="h-3 w-3" /> 自助扫码托管
+                      </span>
+                    )}
+                  </div>
                   <span
                     className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                       isCollecting
@@ -206,28 +213,50 @@ export function PaofuClientBoard({
               </div>
 
               <div className="mt-5 pt-3 border-t border-slate-100 flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => setActiveModal(b)}
-                  className="flex-1 inline-flex items-center justify-center gap-1 rounded-xl bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-700 transition"
-                >
-                  <QrCode className="h-3.5 w-3.5" /> 扫码进群 / 联系对接
-                </button>
-                <button
-                  type="button"
-                  onClick={() => copyCoopTemplate(b)}
-                  className="inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition"
-                >
-                  {copiedId === b.id ? (
-                    <>
-                      <Check className="h-3.5 w-3.5 text-emerald-600" /> 已复制
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="h-3.5 w-3.5" /> 复制报号
-                    </>
-                  )}
-                </button>
+                {b.targetUrl ? (
+                  <>
+                    <a
+                      href={b.targetUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-700 transition shadow-2xs"
+                    >
+                      立即注册托管出租 <ExternalLink className="h-3.5 w-3.5" />
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => setActiveModal(b)}
+                      className="inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition"
+                    >
+                      <Info className="h-3.5 w-3.5" /> 说明/进群
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setActiveModal(b)}
+                      className="flex-1 inline-flex items-center justify-center gap-1 rounded-xl bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-700 transition"
+                    >
+                      <QrCode className="h-3.5 w-3.5" /> 扫码进群 / 联系对接
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => copyCoopTemplate(b)}
+                      className="inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition"
+                    >
+                      {copiedId === b.id ? (
+                        <>
+                          <Check className="h-3.5 w-3.5 text-emerald-600" /> 已复制
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3.5 w-3.5" /> 复制报号
+                        </>
+                      )}
+                    </button>
+                  </>
+                )}
               </div>
             </div>
           );
@@ -340,15 +369,26 @@ export function PaofuClientBoard({
               </div>
             </div>
 
-            <div className="flex gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => copyCoopTemplate(activeModal)}
-                className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-blue-600 py-2.5 text-xs font-bold text-white hover:bg-blue-700 transition"
-              >
-                <Copy className="h-3.5 w-3.5" />
-                {copiedId === activeModal.id ? "已复制报号话术！" : "一键复制报号对接话术"}
-              </button>
+            <div className="flex flex-wrap gap-2 pt-1">
+              {activeModal.targetUrl ? (
+                <a
+                  href={activeModal.targetUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 py-2.5 text-xs font-bold text-white hover:bg-emerald-700 transition"
+                >
+                  直达注册并扫码托管账号 <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => copyCoopTemplate(activeModal)}
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-blue-600 py-2.5 text-xs font-bold text-white hover:bg-blue-700 transition"
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                  {copiedId === activeModal.id ? "已复制报号话术！" : "一键复制报号对接话术"}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setActiveModal(null)}

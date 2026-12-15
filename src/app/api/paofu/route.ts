@@ -37,6 +37,7 @@ export async function POST(req: NextRequest) {
       requirement,
       targetUrl,
       contact,
+      sortOrder,
     } = body;
 
     if (!name || !priceSummary || !contact) {
@@ -57,6 +58,7 @@ export async function POST(req: NextRequest) {
         requirement: String(requirement || "支持稳定合作，随时结算"),
         targetUrl: targetUrl ? String(targetUrl).trim() : null,
         contact: String(contact).trim(),
+        sortOrder: sortOrder !== undefined ? Number(sortOrder) : 10,
       },
     });
 
@@ -88,10 +90,20 @@ export async function PUT(req: NextRequest) {
         body.unitPriceCny !== undefined ? Number(body.unitPriceCny) : undefined,
       settlement:
         body.settlement !== undefined ? String(body.settlement).trim() : undefined,
+      bizType: body.bizType !== undefined ? String(body.bizType).trim() : undefined,
+      models: body.models !== undefined ? String(body.models).trim() : undefined,
       plans: body.plans !== undefined ? String(body.plans).trim() : undefined,
+      targetUrl:
+        body.targetUrl !== undefined
+          ? body.targetUrl
+            ? String(body.targetUrl).trim()
+            : null
+          : undefined,
       contact: body.contact !== undefined ? String(body.contact).trim() : undefined,
       requirement:
         body.requirement !== undefined ? String(body.requirement).trim() : undefined,
+      sortOrder:
+        body.sortOrder !== undefined ? Number(body.sortOrder) : undefined,
     },
   });
   return NextResponse.json({ ok: true, board: updated });

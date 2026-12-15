@@ -4,9 +4,9 @@ import { prisma } from "@/lib/prisma";
 import { PaofuClientBoard } from "@/components/PaofuClientBoard";
 
 export const metadata: Metadata = {
-  title: "跑付收量行情板 - 让闲置 Claude Max / Gemini Ultra 额度找到高价号台",
+  title: "跑付收量与AI账号托管出租 - 豆包免密扫码出租 & Claude Max / Gemini 额度变现",
   description:
-    "实时汇总全网 Claude Max 5x/20x、Gemini Pro/Ultra、ChatGPT Pro/Codex 跑付号台收量单价（每刀人民币报价）、Coding/蒸馏类型与 24H 结算要求对比。",
+    "实时汇总全网豆包账号免密扫码托管出租（JEECASH 任务结算随时提现）、Claude Max 5x/20x 与 Gemini Pro/Ultra 跑付号台收量单价及 24H 结算对比。",
 };
 
 export const dynamic = "force-dynamic";
@@ -39,16 +39,16 @@ export default async function PaofuPage() {
             当前公开号台 {boards.length} 家 · {activeCount} 个号台正在收量
           </span>
           <span className="rounded-full bg-slate-100 border border-slate-200 px-3 py-1 font-medium text-slate-600">
-            24H 随时结算 · Coding / 蒸馏多台可选
+            豆包免密扫码出租 · Coding / 跑付多台可选 · 随时提现
           </span>
         </div>
 
         <div className="space-y-2 max-w-3xl">
           <h1 className="text-2xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
-            让闲置 AI 订阅额度，找到最高价的跑付台
+            闲置 AI 账号出租托管 & 订阅额度高价跑付板
           </h1>
           <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
-            集中对照各号台每刀人民币回收单价、业务类型（Coding / 蒸馏）、需求模型与套餐标签。看清要求再联系合作，减少来回询问。
+            支持普通豆包账号免密扫码托管出租赚取任务收益，同时实时汇总 Claude Max / Gemini Ultra 各跑付号台每刀人民币回收单价与结算要求。
           </p>
         </div>
 
