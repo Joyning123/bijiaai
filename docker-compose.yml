@@ -11,15 +11,16 @@ services:
       - "127.0.0.1:13080:3000"
     environment:
       - NODE_ENV=production
+      - NODE_OPTIONS=--max-old-space-size=1024
       - DATABASE_URL=file:/app/data/airadar.db
       - NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL:-https://your-domain.com}
       - ADMIN_TOKEN=${ADMIN_TOKEN:-change_this_strong_password}
     # 核心隔离 2：所有持久化数据仅存放在当前项目目录下的 ./data 文件夹，不污染宿主机任何系统目录
     volumes:
       - ./data:/app/data
-    # 核心隔离 3：硬性限制 CPU 与内存上限，防止构建或爬虫抢占你服务器上其他老项目的资源
-    mem_limit: 512m
-    cpus: 0.8
+    # 核心隔离 3：适配 200+ 发卡网并发采集，独立分配 1.5GB 内存上限（宿主机剩余 6GB+ 完整留给其他业务）
+    mem_limit: 1536m
+    cpus: 1.0
     networks:
       - airadar-private-net
 

@@ -394,18 +394,30 @@ export async function collectAndSaveSource(sourceId: string) {
 }
 
 export async function runScheduledFullCollection() {
-  const sources = await prisma.source.findMany({ where: { enabled: true } });
-  let totalUpdated = 0;
-  const errors: string[] = [];
-
-  for (const s of sources) {
-    try {
-      const r = await collectAndSaveSource(s.id);
-      totalUpdated += r.updatedCount;
-    } catch (err) {
-      errors.push(`${s.name}: ${err instanceof Error ? err.message : String(err)}`);
-    }
+  const lockRef = globalThis as unknown as { __airadarCollecting?: boolean };
+  if (lockRef.__airadarCollecting) {
+    return { totalUpdated: 0, sourcesChecked: 0, errors: ["上一轮全量巡检仍在进行中，跳过重叠执行"] };
   }
+  lockRef.__airadarCollecting = true;
 
-  return { totalUpdated, sourcesChecked: sources.length, errors };
+  try {
+    const sources = await prisma.source.findMany({ where: { enabled: true } });
+    let totalUpdated = 0;
+    const errors: string[] = [];
+
+    for (const s of sources) {
+      try {
+        const r = await collectAndSaveSource(s.id);
+        totalUpdated += r.updatedCount;
+      } catch (err) {
+        errors.push(`${s.name}: ${err instanceof Error ? err.message : String(err)}`);
+      }
+      // 逐店释放事件循环 80ms，让 V8 GC 及时回收上一家店铺的 HTML/DOM 内存峰值
+      await new Promise((resolve) => setTimeout(resolve, 80));
+    }
+
+    return { totalUpdated, sourcesChecked: sources.length, errors };
+  } finally {
+    lockRef.__airadarCollecting = false;
+  }
 }

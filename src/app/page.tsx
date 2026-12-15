@@ -30,6 +30,7 @@ export default async function HomePage({
       orderBy: { sortOrder: "asc" },
       include: {
         offers: {
+          where: { source: { enabled: true } },
           include: { source: true },
         },
       },
@@ -42,7 +43,7 @@ export default async function HomePage({
     }),
     prisma.paofuBoard.findMany({
       where: { status: "收量中" },
-      orderBy: { unitPriceCny: "desc" },
+      orderBy: [{ sortOrder: "asc" }, { unitPriceCny: "desc" }],
       take: 4,
     }),
     prisma.apiRelay.findMany({
@@ -53,32 +54,33 @@ export default async function HomePage({
     prisma.siteSetting.findUnique({ where: { id: "default" } }).catch(() => null),
   ]);
 
-  const enrichedProducts = products
-    .map((p) => {
-      const stats = rankProductOffers(p.offers);
-      return { product: p, stats };
-    })
-    .filter(({ product }) => {
-      if (activeBrand !== "ALL" && product.brand.toLowerCase() !== activeBrand.toLowerCase()) {
-        return false;
-      }
-      if (
-        query &&
-        !product.name.toLowerCase().includes(query) &&
-        !product.brand.toLowerCase().includes(query) &&
-        !product.summary.toLowerCase().includes(query)
-      ) {
-        return false;
-      }
-      return true;
-    });
+  // 每个商品仅计算一次防作弊排序，避免重复分配大型数组导致 GC 压力
+  const allRankedProducts = products.map((p) => ({
+    product: p,
+    stats: rankProductOffers(p.offers),
+  }));
 
-  const totalValidOffers = products.reduce(
-    (acc, p) => acc + rankProductOffers(p.offers).inStockCount,
+  const enrichedProducts = allRankedProducts.filter(({ product }) => {
+    if (activeBrand !== "ALL" && product.brand.toLowerCase() !== activeBrand.toLowerCase()) {
+      return false;
+    }
+    if (
+      query &&
+      !product.name.toLowerCase().includes(query) &&
+      !product.brand.toLowerCase().includes(query) &&
+      !product.summary.toLowerCase().includes(query)
+    ) {
+      return false;
+    }
+    return true;
+  });
+
+  const totalValidOffers = allRankedProducts.reduce(
+    (acc, item) => acc + item.stats.inStockCount,
     0
   );
-  const totalInterceptedBait = products.reduce(
-    (acc, p) => acc + rankProductOffers(p.offers).baitOffers.length,
+  const totalInterceptedBait = allRankedProducts.reduce(
+    (acc, item) => acc + item.stats.baitOffers.length,
     0
   );
 
