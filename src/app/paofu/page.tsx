@@ -66,9 +66,9 @@ export default async function PaofuPage() {
             </p>
           </div>
           <div className="rounded-2xl border border-slate-200 bg-white p-4">
-            <span className="text-xs font-bold text-amber-600">03 · 一键复制报号对接</span>
+            <span className="text-xs font-bold text-amber-600">03 · 扫码进群对接上车</span>
             <p className="mt-1 text-xs text-slate-500">
-              点击卡片上的「复制信息」带上号型与数量直接联系对应号台方安排上台结算。
+              点击卡片一键复制报号模板，扫码进【查AI价交流群】或联系客服快速对接上台结算。
             </p>
           </div>
         </div>

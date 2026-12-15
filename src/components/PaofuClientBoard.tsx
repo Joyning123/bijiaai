@@ -6,10 +6,10 @@ import {
   Check,
   Clock,
   Copy,
-  ExternalLink,
   Info,
   MessageCircle,
   PlusCircle,
+  QrCode,
   X,
 } from "lucide-react";
 
@@ -49,7 +49,10 @@ export function PaofuClientBoard({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [activeModal, setActiveModal] = useState<PaofuBoardItem | null>(null);
 
-  const platforms = ["ALL", "Claude", "Gemini", "OpenAI"];
+  const platforms = ["ALL", "Claude", "Gemini", "OpenAI"].filter(
+    (p) =>
+      p === "ALL" || boards.some((b) => b.platform.toLowerCase() === p.toLowerCase())
+  );
 
   const filtered = boards.filter((b) => {
     if (platform !== "ALL" && b.platform.toLowerCase() !== platform.toLowerCase()) {
@@ -61,8 +64,16 @@ export function PaofuClientBoard({
     return true;
   });
 
+  const ownContactLine = [
+    ownerContacts.wechatId ? `微信: ${ownerContacts.wechatId}` : "",
+    ownerContacts.telegramUser ? `TG: ${ownerContacts.telegramUser}` : "",
+    ownerContacts.qqGroup ? `QQ: ${ownerContacts.qqGroup}` : "",
+  ]
+    .filter(Boolean)
+    .join(" / ");
+
   function copyCoopTemplate(b: PaofuBoardItem) {
-    const text = `【跑付供号咨询】看到贵台「${b.name}」当前报价（${b.priceSummary}），对接联系：${b.contact}\n我的号型/套餐：___\n可用模型：${b.models}\n账号数量：___ 个，请问目前可安排上台吗？`;
+    const text = `【查AI价-跑付供号对接】咨询「${b.name}」当前报价（${b.priceSummary}）\n我的号型/套餐：___\n可用模型：${b.models}\n账号数量：___ 个，请问目前可安排上台吗？`;
     navigator.clipboard.writeText(text);
     setCopiedId(b.id);
     setTimeout(() => setCopiedId(null), 2200);
@@ -186,9 +197,9 @@ export function PaofuClientBoard({
                     </div>
                   </div>
                   <div className="flex justify-between gap-2 pt-1.5 border-t border-slate-100">
-                    <span className="text-slate-400 shrink-0">对接联系</span>
-                    <span className="text-slate-800 font-semibold text-right truncate max-w-[180px]">
-                      {b.contact}
+                    <span className="text-slate-400 shrink-0">对接群/客服</span>
+                    <span className="text-blue-700 font-semibold text-right truncate max-w-[190px]">
+                      {ownContactLine || b.contact}
                     </span>
                   </div>
                 </div>
@@ -200,7 +211,7 @@ export function PaofuClientBoard({
                   onClick={() => setActiveModal(b)}
                   className="flex-1 inline-flex items-center justify-center gap-1 rounded-xl bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-700 transition"
                 >
-                  <Info className="h-3.5 w-3.5" /> 查看详情与对接
+                  <QrCode className="h-3.5 w-3.5" /> 扫码进群 / 联系对接
                 </button>
                 <button
                   type="button"
@@ -213,54 +224,62 @@ export function PaofuClientBoard({
                     </>
                   ) : (
                     <>
-                      <Copy className="h-3.5 w-3.5" /> 复制信息
+                      <Copy className="h-3.5 w-3.5" /> 复制报号
                     </>
                   )}
                 </button>
-                {b.targetUrl && !b.targetUrl.includes(".example.com") && (
-                  <a
-                    href={b.targetUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs text-slate-600 hover:text-blue-600"
-                    title="访问号台官网"
-                  >
-                    <ExternalLink className="h-3.5 w-3.5" />
-                  </a>
-                )}
               </div>
             </div>
           );
         })}
       </div>
 
-      {/* 号台入驻征集横幅（中立导航定位，不把站长私人微信误导为收号买方） */}
-      <div className="rounded-3xl border border-blue-200 bg-gradient-to-r from-blue-50/80 via-white to-emerald-50/80 p-5 sm:p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div className="space-y-1">
+      {/* 自有社群强引流横幅（所有跑付访客沉淀到站长自己的微信群 / TG） */}
+      <div className="rounded-3xl border border-blue-200 bg-gradient-to-r from-blue-50/80 via-white to-emerald-50/80 p-5 sm:p-6 flex flex-col sm:flex-row items-center justify-between gap-5">
+        <div className="space-y-1.5">
           <h3 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
             <MessageCircle className="h-5 w-5 text-blue-600 shrink-0" />
-            你是跑付收量号台运营方，或知道其他真实收量渠道？
+            手头有闲置 Claude Max / Gemini Ultra 额度？直接进【查AI价跑付交流群】
           </h3>
           <p className="text-xs text-slate-600 leading-relaxed">
-            本站仅中立聚合真实在营跑付号台的公开报价与官方对接入口（不代收账号、不赚号主差价）。欢迎真实号台免费提交入驻或更新实时单价。
+            群内实时播报各台收量涨跌与车位状态，也可直接加微信{" "}
+            <strong className="text-blue-700 select-all">
+              {ownerContacts.wechatId || "Chuanxi0099"}
+            </strong>{" "}
+            / TG{" "}
+            <strong className="text-blue-700 select-all">
+              {ownerContacts.telegramUser || "@Jojo886"}
+            </strong>{" "}
+            / QQ{" "}
+            <strong className="text-blue-700 select-all">
+              {ownerContacts.qqGroup || "3474338815"}
+            </strong>{" "}
+            快速对接或申请收录新号台。
           </p>
         </div>
-        <Link
-          href="/submit?type=paofu"
-          className="shrink-0 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-blue-700 transition shadow-2xs"
-        >
-          免费申请收录号台 →
-        </Link>
+        <div className="flex items-center gap-3 shrink-0">
+          <img
+            src="/wechat-group-qr.jpg"
+            alt="查AI价跑付微信群"
+            className="h-20 w-20 rounded-xl border border-blue-200 bg-white object-contain p-1 shadow-2xs"
+          />
+          <Link
+            href="/submit?type=paofu"
+            className="rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-blue-700 transition shadow-2xs"
+          >
+            号台入驻 →
+          </Link>
+        </div>
       </div>
 
-      {/* 号台详情白底弹窗（兼容小屏手机滚动） */}
+      {/* 号台详情弹窗：直接嵌入站长自己的企业微信群二维码与微信/TG/QQ，肥水不流外人田 */}
       {activeModal && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-xs p-3.5 sm:p-4"
           onClick={() => setActiveModal(null)}
         >
           <div
-            className="w-full max-w-lg max-h-[88vh] overflow-y-auto rounded-3xl border border-slate-200 bg-white p-5 sm:p-6 space-y-4 shadow-2xl"
+            className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-3xl border border-slate-200 bg-white p-5 sm:p-6 space-y-4 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between">
@@ -293,33 +312,35 @@ export function PaofuClientBoard({
             </div>
 
             <div className="space-y-1.5 text-xs">
-              <div className="font-bold text-slate-800">号台详细说明与上号要求：</div>
+              <div className="font-bold text-slate-800 flex items-center gap-1">
+                <Info className="h-3.5 w-3.5 text-blue-600" /> 上号说明：
+              </div>
               <p className="text-slate-600 leading-relaxed bg-slate-50 rounded-xl p-3.5 border border-slate-200">
                 {activeModal.requirement}
               </p>
             </div>
 
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 text-xs space-y-1.5">
-              <div className="text-emerald-900 font-medium">该号台公开对接渠道：</div>
-              <div className="text-sm font-extrabold text-emerald-700 select-all">
-                {activeModal.contact}
-              </div>
-              {activeModal.targetUrl && !activeModal.targetUrl.includes(".example.com") && (
-                <a
-                  href={activeModal.targetUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 hover:underline pt-0.5"
-                >
-                  直达该号台公开页面 / 供号面板 <ExternalLink className="h-3 w-3" />
-                </a>
-              )}
-              <div className="text-[11px] text-slate-500 pt-0.5">
-                风险提示：本站仅同步公开号台行情，上号前请自行向号台核实当日结算时段与规则。
+            {/* 100% 本站自有私域承接：微信群二维码 + 站长微信/TG/QQ */}
+            <div className="rounded-2xl border border-blue-200 bg-blue-50/60 p-4 flex flex-col sm:flex-row items-center gap-4">
+              <img
+                src="/wechat-group-qr.jpg"
+                alt="查AI价微信交流群"
+                className="h-28 w-28 rounded-xl border border-blue-200 bg-white object-contain p-1 shrink-0"
+              />
+              <div className="space-y-1.5 text-xs text-center sm:text-left">
+                <div className="font-extrabold text-blue-950 text-sm">
+                  扫码进【查AI价交流群】或直接联系对接：
+                </div>
+                <div className="text-xs font-extrabold text-emerald-700 select-all">
+                  {ownContactLine || activeModal.contact}
+                </div>
+                <div className="text-[11px] text-slate-600 leading-relaxed">
+                  复制下方报号话术，扫码进群或私聊发送你的号型与数量即可快速对接上车。
+                </div>
               </div>
             </div>
 
-            <div className="flex gap-2 pt-2">
+            <div className="flex gap-2 pt-1">
               <button
                 type="button"
                 onClick={() => copyCoopTemplate(activeModal)}

@@ -9,7 +9,6 @@ interface RemotePaofuQuote {
 
 interface RemotePaofuStation {
   name?: string;
-  websiteUrl?: string;
   platformTags?: string[];
   serviceTypes?: string[];
   modelTags?: string[];
@@ -34,11 +33,25 @@ const BIZ_MAP: Record<string, string> = {
 };
 
 /**
- * 自动从公开跑付目录页 (paofu.one) 同步真实在营号台、实时单价与收量状态
+ * 自动同步全网真实在营跑付号台名称、实时单价与收量状态
+ * 铁律：只采集公开行情价格与状态，绝不写入任何外部竞品外链或第三方 TG，100% 绑定本站自有客服与微信交流群承接流量！
  */
 export async function syncRealPaofuBoards() {
   const t0 = Date.now();
   try {
+    const setting = await prisma.siteSetting.upsert({
+      where: { id: "default" },
+      update: {},
+      create: { id: "default" },
+    });
+
+    const contactParts: string[] = [];
+    if (setting.wechatId) contactParts.push(`微信: ${setting.wechatId}`);
+    if (setting.telegramUser) contactParts.push(`TG: ${setting.telegramUser}`);
+    if (setting.qqGroup) contactParts.push(`QQ: ${setting.qqGroup}`);
+    const ownContact =
+      contactParts.join(" / ") || "微信: Chuanxi0099 / TG: @Jojo886 / QQ: 3474338815";
+
     const res = await fetch("https://paofu.one", {
       headers: {
         "User-Agent":
@@ -58,7 +71,6 @@ export async function syncRealPaofuBoards() {
       return { synced: 0 };
     }
 
-    // 精确配对提取 stations JSON 数组
     const arrStart = idx + '"stations":'.length;
     let depth = 0;
     let arrEnd = -1;
@@ -83,7 +95,8 @@ export async function syncRealPaofuBoards() {
       const name = String(st.name || "").trim();
       if (!name) continue;
 
-      const platform = st.platformTags?.[0] || (name.toLowerCase().includes("claude") ? "Claude" : "Gemini");
+      const platform =
+        st.platformTags?.[0] || (name.toLowerCase().includes("claude") ? "Claude" : "Gemini");
       const status = STATUS_MAP[st.collectionStatus || "collecting"] || "收量中";
       const bizType =
         (st.serviceTypes || []).map((t) => BIZ_MAP[t] || t).join(" / ") || "Coding / 蒸馏";
@@ -102,13 +115,7 @@ export async function syncRealPaofuBoards() {
       }
       const priceSummary = quoteParts.join(" · ") || "按实际消耗结算";
       const settlement = st.instantSettlement ? "24H 随时结算" : "按号台固定时段结算";
-      const targetUrl = st.websiteUrl?.trim() || "https://paofu.one";
-      const contact = st.websiteUrl?.trim()
-        ? "号台供号面板直连 / TG: @zhizhishushu"
-        : "TG: @zhizhishushu / 频道: t.me/ccpaofu";
-      const requirement =
-        st.requirementText?.trim() ||
-        `公开${status}，支持 ${plans} 等套餐接入（${priceSummary}），上号前请通过号台公开渠道确认当日结算时段。`;
+      const requirement = `实时同步市场公开收量行情，当前${status}，支持 ${plans} 等套餐接入（${priceSummary}）。直接扫码进本站跑付交流群或联系站长微信/TG 对接上机与结算。`;
 
       const existing = await prisma.paofuBoard.findFirst({
         where: { name },
@@ -126,8 +133,8 @@ export async function syncRealPaofuBoards() {
             bizType,
             models,
             plans,
-            targetUrl,
-            contact,
+            targetUrl: null,
+            contact: ownContact,
           },
         });
       } else {
@@ -143,8 +150,8 @@ export async function syncRealPaofuBoards() {
             models,
             plans,
             requirement,
-            targetUrl,
-            contact,
+            targetUrl: null,
+            contact: ownContact,
             sortOrder: st.sortOrder ?? 10,
           },
         });
@@ -155,11 +162,11 @@ export async function syncRealPaofuBoards() {
     await prisma.collectLog.create({
       data: {
         taskType: "paofu_sync",
-        targetName: "公开跑付号台行情同步",
-        adapterUsed: "paofu_live_rsc",
+        targetName: "跑付真实行情自动同步",
+        adapterUsed: "paofu_price_only",
         itemsFound: synced,
         status: "ok",
-        message: `自动同步 ${synced} 个真实跑付号台最新收量单价与状态`,
+        message: `自动同步 ${synced} 个真实跑付号台最新单价与状态（全量绑定本站自有客服与社群）`,
         durationMs: Date.now() - t0,
       },
     });
