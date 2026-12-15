@@ -6,6 +6,9 @@ import {
   parseDujiaokaHtml,
   parseShopJson,
   scrapeWithFirecrawl,
+  tryFetch16688Shop,
+  tryFetchJingShopPro,
+  tryFetchPublicCatalogJson,
   type CustomScrapeRule,
 } from "./adapters";
 
@@ -83,6 +86,25 @@ export async function dryRunCollectUrl(
       adapterUsed = "acgfaka";
     }
 
+    // 原生识别 /shop/XXXX 类型的鲸商城PRO (wzyp.cn / catfk.com 等) 与 16688 商城 SPA 店铺
+    if (
+      rawItems.length === 0 &&
+      (adapterType === "auto" || adapterType === "json_api") &&
+      /\/shop\/[A-Za-z0-9_-]+/i.test(scrapeUrl)
+    ) {
+      const jingItems = await tryFetchJingShopPro(scrapeUrl);
+      if (jingItems.length > 0) {
+        rawItems = jingItems;
+        adapterUsed = "jingshop_api";
+      } else {
+        const s16688Items = await tryFetch16688Shop(scrapeUrl);
+        if (s16688Items.length > 0) {
+          rawItems = s16688Items;
+          adapterUsed = "16688_api";
+        }
+      }
+    }
+
     if (rawItems.length === 0) {
       const res = await fetch(scrapeUrl, {
         headers: {
@@ -139,6 +161,14 @@ export async function dryRunCollectUrl(
             if (acgItems.length > 0) {
               rawItems = acgItems;
               adapterUsed = "acgfaka_auto";
+            }
+          }
+
+          if (rawItems.length === 0 && (adapterType === "auto" || adapterType === "json_api")) {
+            const catalogItems = await tryFetchPublicCatalogJson(origin);
+            if (catalogItems.length > 0) {
+              rawItems = catalogItems;
+              adapterUsed = "catalog_json_auto";
             }
           }
 

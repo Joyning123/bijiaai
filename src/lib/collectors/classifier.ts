@@ -51,7 +51,15 @@ export async function classifyRawTitle(
   products: Product[],
   llmCfg?: LlmRuntimeConfig
 ): Promise<ClassificationResult> {
-  const normalized = rawTitle.toLowerCase();
+  // 兼容发卡网防和谐黑话（如 🐔pt / 鸡pt / 克劳德 / 大双子 等）
+  const normalized = rawTitle
+    .toLowerCase()
+    .replace(/🐔\s*pt|鸡\s*pt|g-pt/gi, "chatgpt")
+    .replace(/克劳德/g, "claude")
+    .replace(/双子座/g, "gemini")
+    .replace(/grok\s*plus|grok\s*super|grok\s*3|grok\s*4/gi, "supergrok")
+    .replace(/gpt\s*go|codex\s*go|半价\s*plus/gi, "chatgpt go")
+    .replace(/codex\s*(?:250|500|1000|pro)|codex\s*plus/gi, "codex pro");
 
   const tags = FEATURE_TAG_RULES.filter((r) => r.pattern.test(rawTitle)).map((r) => r.tag);
   const risks = RISK_RULES.filter((r) => r.pattern.test(rawTitle)).map((r) => r.note);

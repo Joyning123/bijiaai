@@ -142,6 +142,9 @@ export function parseDujiaokaHtml(html: string, baseUrl: string): RawScrapedItem
   // 2. 扫描常见发卡网商品卡片、表格行与购买链接容器
   const cardSelectors = [
     "tr",
+    "article.product",
+    'article[class*="product"]',
+    ".fan-card",
     ".goods-card",
     ".product-card",
     ".product-item",
@@ -154,6 +157,7 @@ export function parseDujiaokaHtml(html: string, baseUrl: string): RawScrapedItem
     'a[href*="/buy/"]',
     'a[href*="/products/"]',
     'a[href*="/item/"]',
+    'a[href*="/p/"]',
   ].join(", ");
 
   $(cardSelectors).each((_, el) => {
@@ -187,7 +191,7 @@ export function parseDujiaokaHtml(html: string, baseUrl: string): RawScrapedItem
       titleCandidate =
         container
           .find(
-            ".goods-title, .product-title, .product-name, .card-title, .title, h3, h4, h5, h6, strong"
+            ".goods-title, .product-title, .product-name, .mcard-name, .card-title, .title, h3, h4, h5, h6, strong, b"
           )
           .first()
           .text()
@@ -201,8 +205,11 @@ export function parseDujiaokaHtml(html: string, baseUrl: string): RawScrapedItem
 
     // 提取人民币价格：支持 ¥110 / ￥ 146.30 / 110元 / 独角数卡 iconfont 价格类 .price
     const priceBoxText =
-      container.find(".price, .goods-price, .product-price").first().text().trim() ||
-      rawText;
+      container
+        .find(".price, .goods-price, .product-price, .mcard-price, .subscription-monthly")
+        .first()
+        .text()
+        .trim() || rawText;
     const priceMatch =
       priceBoxText.match(/[¥￥]\s*(\d+(?:,\d{3})*(?:\.\d{1,2})?)/) ||
       rawText.match(/[¥￥]\s*(\d+(?:,\d{3})*(?:\.\d{1,2})?)/) ||
@@ -251,9 +258,46 @@ export function parseDujiaokaHtml(html: string, baseUrl: string): RawScrapedItem
 }
 
 /**
- * 通用前后端分离卡网 JSON 接口解析器
+ * 通用前后端分离卡网 JSON 接口解析器（同时兼容 OnionVIP categories[].items[] 结构）
  */
 export function parseShopJson(payload: unknown, baseUrl: string): RawScrapedItem[] {
+  // 兼容 OnionVIP 等按 categories[].items[] 分组的目录 JSON
+  if (
+    payload &&
+    typeof payload === "object" &&
+    Array.isArray((payload as Record<string, unknown>).categories)
+  ) {
+    const cats = (payload as { categories: Array<Record<string, unknown>> }).categories;
+    const catItems: RawScrapedItem[] = [];
+    for (const cat of cats) {
+      const arr = Array.isArray(cat.items) ? cat.items : [];
+      for (const row of arr) {
+        if (!row || typeof row !== "object") continue;
+        const obj = row as Record<string, unknown>;
+        const name = String(obj.name ?? obj.title ?? "").trim();
+        if (!name) continue;
+        const region = obj.region ? `[${String(obj.region).trim()}] ` : "";
+        const rawPrice = obj.price_cny ?? obj.approx_cny ?? obj.price;
+        const priceCny =
+          typeof rawPrice === "number" ? rawPrice : parseFloat(String(rawPrice ?? ""));
+        if (isNaN(priceCny) || priceCny <= 0) continue;
+        const stockCount =
+          typeof obj.stock === "number" && !isNaN(obj.stock) ? obj.stock : null;
+        const inStock =
+          obj.available !== false && (stockCount === null || stockCount > 0);
+        catItems.push({
+          rawTitle: `${region}${name}`.slice(0, 140),
+          priceCny,
+          inStock,
+          stockCount,
+          deliveryType: "自动发货",
+          targetUrl: baseUrl,
+        });
+      }
+    }
+    if (catItems.length > 0) return catItems;
+  }
+
   const list = extractArrayFromJson(payload);
   const items: RawScrapedItem[] = [];
 
@@ -423,6 +467,156 @@ function extractArrayFromJson(payload: unknown): unknown[] {
     }
   }
   return [];
+}
+
+/**
+ * 鲸商城PRO / 链动小铺系列 SPA 店铺原生接口适配器（支持 wzyp.cn/shop/*、catfk.com/shop/* 等所有同架构发卡平台）
+ */
+export async function tryFetchJingShopPro(scrapeUrl: string): Promise<RawScrapedItem[]> {
+  const match = scrapeUrl.match(/^(https?:\/\/[^/]+)\/shop\/([A-Za-z0-9_-]+)/i);
+  if (!match) return [];
+  const [, origin, token] = match;
+  const items: RawScrapedItem[] = [];
+  const seen = new Set<string>();
+
+  for (const goodsType of ["card", "equity"]) {
+    for (let page = 1; page <= 3; page++) {
+      try {
+        const res = await fetch(`${origin}/shopApi/Shop/goodsList`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+            "User-Agent":
+              "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36",
+          },
+          body: JSON.stringify({ token, goods_type: goodsType, page }),
+          signal: AbortSignal.timeout(8000),
+        });
+        if (!res.ok) break;
+        const json = await res.json();
+        if (json?.code !== 1 || !Array.isArray(json?.data?.list)) break;
+
+        const list: Array<Record<string, unknown>> = json.data.list;
+        if (list.length === 0) break;
+
+        for (const row of list) {
+          const rawTitle = String(row.name || "").trim();
+          const priceCny = Number(row.price);
+          if (!rawTitle || isNaN(priceCny) || priceCny <= 0) continue;
+
+          const ext = (row.extend as Record<string, unknown> | undefined) || {};
+          const stockCount =
+            typeof ext.stock_count === "number" ? ext.stock_count : null;
+          const inStock = stockCount !== null ? stockCount > 0 : true;
+          const targetUrl = String(
+            row.link || (row.goods_key ? `${origin}/item/${row.goods_key}` : scrapeUrl)
+          );
+          const deliveryType = ext.send_order === 1 ? "人工发货" : "自动发货";
+
+          const key = `${rawTitle}__${priceCny}`;
+          if (!seen.has(key)) {
+            seen.add(key);
+            items.push({
+              rawTitle: rawTitle.slice(0, 140),
+              priceCny,
+              inStock,
+              stockCount,
+              deliveryType,
+              targetUrl,
+            });
+          }
+        }
+
+        const total = Number(json?.data?.total || 0);
+        if (list.length < 20 || page * 20 >= total) break;
+      } catch {
+        break;
+      }
+    }
+  }
+
+  return items;
+}
+
+/**
+ * 16688 商城系列 SPA 店铺原生接口适配器（支持 16688.com.cn/shop/*、16688.store/shop/*）
+ */
+export async function tryFetch16688Shop(scrapeUrl: string): Promise<RawScrapedItem[]> {
+  const match = scrapeUrl.match(/^(https?:\/\/[^/]+)\/shop\/([A-Za-z0-9_-]+)/i);
+  if (!match) return [];
+  const [, origin, shopNo] = match;
+  const items: RawScrapedItem[] = [];
+
+  try {
+    const res = await fetch(`${origin}/shopApi/goods/list`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        "User-Agent":
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36",
+      },
+      body: JSON.stringify({ shop_no: shopNo, page: 1, limit: 100 }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) return [];
+    const json = await res.json();
+    const list: Array<Record<string, unknown>> = Array.isArray(json?.data?.list)
+      ? json.data.list
+      : [];
+
+    for (const row of list) {
+      const rawTitle = String(row.name || "").trim();
+      const priceCny = Number(row.price);
+      if (!rawTitle || isNaN(priceCny) || priceCny <= 0) continue;
+
+      const stockCount =
+        typeof row.stock_available_quantity === "number"
+          ? row.stock_available_quantity
+          : null;
+      const inStock =
+        row.stock_available_status !== "out" &&
+        (stockCount === null || stockCount > 0);
+      const deliveryType = row.delivery_method === 2 ? "人工发货" : "自动发货";
+
+      items.push({
+        rawTitle: rawTitle.slice(0, 140),
+        priceCny,
+        inStock,
+        stockCount,
+        deliveryType,
+        targetUrl: scrapeUrl,
+      });
+    }
+  } catch {
+    // 非 16688 架构站点
+  }
+
+  return items;
+}
+
+/**
+ * OnionVIP 等带 /api/catalog 公开目录的自助站自动探测
+ */
+export async function tryFetchPublicCatalogJson(siteOrigin: string): Promise<RawScrapedItem[]> {
+  try {
+    const res = await fetch(`${siteOrigin}/api/catalog`, {
+      headers: {
+        Accept: "application/json",
+        "User-Agent":
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36",
+      },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) return [];
+    const ct = res.headers.get("content-type") || "";
+    if (!ct.includes("json")) return [];
+    const json = await res.json();
+    return parseShopJson(json, siteOrigin);
+  } catch {
+    return [];
+  }
 }
 
 function resolveUrl(href: string, baseUrl: string): string {
