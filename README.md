@@ -8,7 +8,7 @@
 
 <p align="center">
   <strong>买 AI 会员与接入大模型 API 前的真实底价核验入口 —— 自动剔除缺货与 ¥1 钓鱼假低价。</strong><br/>
-  每 20 分钟实时巡检 <strong>50+ 家主流 AI 发卡网 / 独角数卡 / 链动小铺 / 16688 / 猫卡店铺（2,460+ 条实时报价）</strong> 与 <strong>16+ 家 AI API 中转站网关</strong>，<br/>
+  每 20 分钟实时巡检 <strong>206+ 家主流 AI 发卡网 / 独角数卡 / 链动小铺 / 16688 / 猫卡店铺（8,200+ 条实时报价）</strong> 与 <strong>16+ 家 AI API 中转站网关</strong>，<br/>
   一站式横向对比 <strong>ChatGPT Plus / Pro / Team、Claude Max (5x/20x) / Pro、Gemini Pro 年卡 / 反重力号、Cursor、SuperGrok、Perplexity、Midjourney、Copilot、Windsurf</strong> 现货底价及闲置额度跑付回收行情。
 </p>
 
@@ -25,8 +25,8 @@
 </p>
 
 <p align="center">
-  <a href="https://chaaijia.com"><img src="https://img.shields.io/badge/%E5%AE%9E%E6%97%B6%E7%9B%91%E6%8E%A7%E5%8D%A1%E7%BD%91-50%2B_%E5%AE%B6%E5%9C%A8%E8%90%A5%E5%BA%97%E9%93%BA-10b981?style=flat-square" alt="50+ 在营店铺" /></a>
-  <a href="https://chaaijia.com"><img src="https://img.shields.io/badge/%E5%AE%9E%E6%97%B6%E6%8A%A5%E4%BB%B7%E6%B1%A0-2460%2B_%E6%9D%A1%E7%8E%B0%E8%B4%A7%E5%BF%AB%E7%85%A7-3b82f6?style=flat-square" alt="2460+ 实时报价" /></a>
+  <a href="https://chaaijia.com"><img src="https://img.shields.io/badge/%E5%AE%9E%E6%97%B6%E7%9B%91%E6%8E%A7%E5%8D%A1%E7%BD%91-206%2B_%E5%AE%B6%E5%9C%A8%E8%90%A5%E5%BA%97%E9%93%BA-10b981?style=flat-square" alt="206+ 在营店铺" /></a>
+  <a href="https://chaaijia.com"><img src="https://img.shields.io/badge/%E5%AE%9E%E6%97%B6%E6%8A%A5%E4%BB%B7%E6%B1%A0-8200%2B_%E6%9D%A1%E7%8E%B0%E8%B4%A7%E5%BF%AB%E7%85%A7-3b82f6?style=flat-square" alt="8200+ 实时报价" /></a>
   <a href="https://chaaijia.com/relays"><img src="https://img.shields.io/badge/API_%E4%B8%AD%E8%BD%AC%E6%8E%A2%E6%B4%BB-20%E5%88%86%E9%92%9F%E5%BF%83%E8%B7%B3%E6%B5%8B%E9%80%9F-6366f1?style=flat-square" alt="20分钟测速" /></a>
   <a href="https://chaaijia.com/paofu"><img src="https://img.shields.io/badge/%E9%97%B2%E7%BD%AE%E9%A2%9D%E5%BA%A6%E5%8F%98%E7%8E%B0-%E8%B7%91%E4%BB%98%E6%94%B6%E9%87%8F%E8%A1%8C%E6%83%85-f59e0b?style=flat-square" alt="闲置额度跑付回血" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-Source--Available-64748b?style=flat-square" alt="Source Available License" /></a>
@@ -48,7 +48,7 @@
 
 | 核心板块 | 解决的真实痛点 | 在线直达入口 |
 | :--- | :--- | :--- |
-| **1. AI 订阅多卡网去噪比价** | 自动抓取独角数卡、链动小铺、鲸商城、16688、猫卡等 50+ 店铺现货，**缺货自动沉底**，并用**中位数 35% 熔断算法自动拦截 `¥1 补差价/教程` 钓鱼单**，提供 14 天历史底价走势图 | [进入订阅比价首页](https://chaaijia.com) |
+| **1. AI 订阅多卡网去噪比价** | 自动抓取独角数卡、链动小铺、鲸商城、16688、猫卡等 206+ 店铺现货，**缺货自动沉底**，并用**中位数 35% 熔断算法自动拦截 `¥1 补差价/教程` 钓鱼单**，提供 14 天历史底价走势图 | [进入订阅比价首页](https://chaaijia.com) |
 | **2. AI API 中转站实时监测榜** | 每 20 分钟对主流 Claude Code / Codex / OpenAI / Gemini 中转网关发起真实 HTTP 探活测速（`ms`），统一按 **`充值汇率 × 模型分组倍率`** 算出等价官方 `$1` 的真实人民币到手成本 | [查看 API 中转监测榜](https://chaaijia.com/relays) |
 | **3. 闲置额度跑付收量看板** | 月底用不完的 **Claude Max 5x/20x、Claude Team、Gemini AI Ultra** 额度不再白白过期，实时汇总活跃跑付收量号台单价（`¥/刀`）、结算周期与一键对接话术 | [查看跑付收量行情](https://chaaijia.com/paofu) |
 | **4. 每日 AI 底价日报与热点指南** | 每 6 小时自动聚合 15 大中英文 AI 媒体热点（量子位、机器之心、36氪、IT之家、OpenAI、Google AI 等），并每日自动生成全网 AI 订阅与中转底价盘点日报 | [阅读 AI 资讯与防坑指南](https://chaaijia.com/guides) |
