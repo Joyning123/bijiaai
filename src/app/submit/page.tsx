@@ -62,48 +62,48 @@ export default function SubmitChannelPage() {
           </p>
         </div>
 
-        <div className="grid grid-cols-3 gap-2 rounded-2xl bg-slate-100 p-1.5 border border-slate-200 text-xs font-bold">
+        <div className="grid grid-cols-3 gap-1.5 sm:gap-2 rounded-2xl bg-slate-100 p-1.5 border border-slate-200 text-[11px] sm:text-xs font-bold">
           <button
             type="button"
             onClick={() => setSubType("shop")}
-            className={`rounded-xl py-2.5 transition ${
+            className={`rounded-xl py-2.5 px-1 transition ${
               subType === "shop"
                 ? "bg-white text-blue-700 shadow-2xs"
                 : "text-slate-600 hover:text-slate-900"
             }`}
           >
-            🛒 提交发卡网
+            🛒 发卡店铺
           </button>
           <button
             type="button"
             onClick={() => setSubType("relay")}
-            className={`rounded-xl py-2.5 transition ${
+            className={`rounded-xl py-2.5 px-1 transition ${
               subType === "relay"
                 ? "bg-white text-blue-700 shadow-2xs"
                 : "text-slate-600 hover:text-slate-900"
             }`}
           >
-            ⚡ 提交 API 中转站
+            ⚡ API中转站
           </button>
           <button
             type="button"
             onClick={() => setSubType("paofu")}
-            className={`rounded-xl py-2.5 transition ${
+            className={`rounded-xl py-2.5 px-1 transition ${
               subType === "paofu"
                 ? "bg-white text-emerald-700 shadow-2xs"
                 : "text-slate-600 hover:text-slate-900"
             }`}
           >
-            💰 提交跑付号台
+            💰 跑付号台
           </button>
         </div>
 
         {status === "done" ? (
           <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 text-center space-y-2">
             <CheckCircle2 className="h-10 w-10 text-emerald-600 mx-auto" />
-            <h3 className="text-base font-bold text-slate-900">提交成功，已进入后台待审队列！</h3>
+            <h3 className="text-base font-bold text-slate-900">提交成功，已进入站长审核队列！</h3>
             <p className="text-xs text-slate-600">
-              站长可在顶部【配置后台 /admin】中一键批准上线。
+              审核通过后将自动加入实时比价抓取池或跑付收量看板。
             </p>
           </div>
         ) : (

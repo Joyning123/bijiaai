@@ -60,9 +60,9 @@ export function RelaysClientTable({ relays }: { relays: ApiRelayItem[] }) {
 
   return (
     <div className="space-y-5">
-      {/* 筛选与排序工具条 */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
-        <div className="flex flex-wrap items-center gap-2">
+      {/* 筛选与排序工具条（手机端芯片可单行横向顺滑滑动） */}
+      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-4 shadow-2xs">
+        <div className="-mx-1 px-1 flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0 sm:flex-wrap">
           {families.map((fam) => {
             const active = modelFilter === fam;
             return (
@@ -70,23 +70,23 @@ export function RelaysClientTable({ relays }: { relays: ApiRelayItem[] }) {
                 key={fam}
                 type="button"
                 onClick={() => setModelFilter(fam)}
-                className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold transition ${
+                className={`shrink-0 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition ${
                   active
                     ? "bg-slate-900 text-white"
                     : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
                 }`}
               >
-                {fam === "ALL" ? `全部模型通道 (${relays.length})` : fam}
+                {fam === "ALL" ? `全部通道 (${relays.length})` : fam}
               </button>
             );
           })}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-xs">
+        <div className="flex items-center justify-between sm:justify-end gap-2 text-xs">
           <select
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as "cost" | "speed")}
-            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 font-semibold text-slate-700"
+            className="min-w-0 flex-1 sm:flex-none rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 font-semibold text-slate-700"
           >
             <option value="cost">按综合折算成本从低到高</option>
             <option value="speed">按响应延迟与稳定性优先</option>
@@ -94,15 +94,124 @@ export function RelaysClientTable({ relays }: { relays: ApiRelayItem[] }) {
 
           <Link
             href="/submit"
-            className="inline-flex items-center gap-1 rounded-xl border border-blue-200 bg-blue-50 px-3 py-1.5 font-semibold text-blue-700 hover:bg-blue-100 transition"
+            className="shrink-0 inline-flex items-center gap-1 rounded-xl border border-blue-200 bg-blue-50 px-3 py-1.5 font-semibold text-blue-700 hover:bg-blue-100 transition"
           >
-            <PlusCircle className="h-3.5 w-3.5" /> 提交新中转站
+            <PlusCircle className="h-3.5 w-3.5" /> 提交中转
           </Link>
         </div>
       </div>
 
-      {/* API 中转站实时监测对比表 */}
-      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-2xs">
+      {/* 手机端原生竖排 API 中转站卡片列表（免横滑，核心折算价一目了然） */}
+      <div className="md:hidden space-y-3">
+        {filtered.map((r) => {
+          const effectiveClaudeCny = Number((r.rechargeRateCny * r.claudeRatio).toFixed(2));
+          const discountFold = Number(((effectiveClaudeCny / OFFICIAL_USD_CNY) * 10).toFixed(1));
+          const modelChips = r.modelsSupported
+            .split(/[,，/]/)
+            .map((s) => s.trim())
+            .filter(Boolean);
+
+          return (
+            <div
+              key={r.id}
+              className={`rounded-2xl border p-4 space-y-3 shadow-2xs ${
+                r.isFeatured
+                  ? "border-blue-400 bg-gradient-to-br from-blue-50/50 via-white to-emerald-50/40 ring-1 ring-blue-200"
+                  : "border-slate-200 bg-white"
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {r.onlineStatus === "online" ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                      在线 {r.latencyMs}ms
+                    </span>
+                  ) : r.onlineStatus === "slow" ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700">
+                      <Activity className="h-3 w-3" /> 高延迟 {r.latencyMs}ms
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 border border-rose-200 px-2.5 py-0.5 text-[11px] font-semibold text-rose-700">
+                      离线超时
+                    </span>
+                  )}
+                  <span className="text-[11px] text-slate-500">可用率 {r.uptimePct}%</span>
+                </div>
+
+                {r.isFeatured && (
+                  <span className="inline-flex items-center gap-0.5 rounded-md bg-blue-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                    <Award className="h-3 w-3" /> #1 严选推荐
+                  </span>
+                )}
+              </div>
+
+              <div>
+                <h3 className="text-sm font-extrabold text-slate-900">{r.name}</h3>
+                <p className="mt-0.5 text-xs text-slate-500 leading-snug">{r.channelSource}</p>
+              </div>
+
+              {/* 汇率与综合折算成本双格对照 */}
+              <div className="grid grid-cols-2 gap-2 rounded-xl border border-slate-200/90 bg-slate-50/80 p-2.5 text-xs">
+                <div>
+                  <span className="text-[10px] text-slate-500 block">等价官方 $1 实际成本</span>
+                  <div className="mt-0.5 text-base font-extrabold text-emerald-600">
+                    ¥{effectiveClaudeCny.toFixed(2)}
+                  </div>
+                  <span className="text-[10px] font-semibold text-emerald-700">
+                    {discountFold < 9.8 ? `约官方 ${discountFold} 折` : "官方原价基准"}
+                  </span>
+                </div>
+                <div className="border-l border-slate-200 pl-2.5 space-y-0.5 text-[11px]">
+                  <div>
+                    充值：<strong className="text-slate-900">¥{r.rechargeRateCny.toFixed(2)}/刀</strong>
+                  </div>
+                  <div>
+                    Claude：<strong className="text-slate-800">{r.claudeRatio}x</strong> · GPT：
+                    <strong className="text-slate-800">{r.gptRatio}x</strong>
+                  </div>
+                  <div className="text-slate-500">Gemini：{r.geminiRatio}x</div>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-1">
+                {modelChips.map((m) => (
+                  <span
+                    key={m}
+                    className="rounded bg-slate-100 border border-slate-200 px-2 py-0.5 text-[10px] font-medium text-slate-700"
+                  >
+                    {m}
+                  </span>
+                ))}
+                {r.freeCreditNote && (
+                  <span className="inline-flex items-center gap-1 rounded bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+                    <Gift className="h-2.5 w-2.5 text-amber-600" />
+                    {r.freeCreditNote}
+                  </span>
+                )}
+              </div>
+
+              {r.contact && (
+                <div className="text-[11px] text-blue-600 font-medium truncate">
+                  客服：{r.contact}
+                </div>
+              )}
+
+              <a
+                href={`/go/relay/${r.id}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-blue-600 py-2.5 text-xs font-bold text-white hover:bg-blue-700 transition shadow-2xs"
+              >
+                <Zap className="h-3.5 w-3.5" /> 前往控制台测速 <ExternalLink className="h-3 w-3" />
+              </a>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* 桌面端 API 中转站实时监测对比宽表 */}
+      <div className="hidden md:block overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-2xs">
         <table className="w-full text-left text-sm">
           <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
             <tr>

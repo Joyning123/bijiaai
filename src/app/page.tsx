@@ -102,29 +102,31 @@ export default async function HomePage({
   ];
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 space-y-12">
+    <div className="mx-auto max-w-6xl px-3.5 sm:px-4 py-5 sm:py-8 space-y-9 sm:space-y-12">
       {/* 清爽明亮 Hero 看板区（左侧搜索比价 + 右侧首屏直显官方微信群二维码） */}
-      <section className="relative overflow-hidden rounded-3xl border border-slate-200 bg-gradient-to-br from-white via-blue-50/40 to-emerald-50/40 p-6 sm:p-10 shadow-xs">
-        <div className="grid gap-8 lg:grid-cols-[1fr_210px] lg:items-center">
-          <div>
-            <div className="flex flex-wrap items-center gap-2 text-xs mb-4">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 font-semibold text-emerald-700">
-                <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-                实时监测 {sourcesCount} 家收录卡网 · {totalValidOffers} 条有货真报价 ·{" "}
-                {paofuBoards.length}+ 家活跃跑付台 · 已自动拦截 {totalInterceptedBait} 条 ¥1 钓鱼单
+      <section className="relative overflow-hidden rounded-2xl sm:rounded-3xl border border-slate-200 bg-gradient-to-br from-white via-blue-50/40 to-emerald-50/40 p-4 sm:p-10 shadow-xs">
+        <div className="grid gap-5 lg:gap-8 lg:grid-cols-[1fr_210px] lg:items-center">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2 text-[11px] sm:text-xs mb-3.5">
+              <span className="inline-flex items-start sm:items-center gap-1.5 rounded-2xl sm:rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1.5 sm:py-1 font-semibold text-emerald-700 leading-snug">
+                <span className="mt-1 sm:mt-0 h-2 w-2 shrink-0 rounded-full bg-emerald-500 animate-pulse" />
+                <span>
+                  实时监测 {sourcesCount} 家收录卡网 · {totalValidOffers} 条有货真报价 ·{" "}
+                  {paofuBoards.length}+ 家跑付台 · 已拦截 {totalInterceptedBait} 条 ¥1 钓鱼单
+                </span>
               </span>
             </div>
 
-            <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-slate-900 max-w-3xl leading-tight">
+            <h1 className="text-xl sm:text-4xl font-extrabold tracking-tight text-slate-900 max-w-3xl leading-snug sm:leading-tight">
               全网 AI 订阅比价 · API 中转测速 · 闲置额度跑付终端
             </h1>
-            <p className="mt-3 max-w-2xl text-sm sm:text-base text-slate-600 leading-relaxed">
+            <p className="mt-2.5 sm:mt-3 max-w-2xl text-xs sm:text-base text-slate-600 leading-relaxed">
               买前查全网多卡网现货底价与全球官方低价区基准，自动剔除「¥1 补差价/教程」引流噪音；用不完的 Claude Max / Gemini Ultra 闲置额度一键对比最高价跑付台随时回血。
             </p>
 
             {/* 搜索 + 品牌快筛 */}
-            <div className="mt-6 flex flex-col sm:flex-row gap-3">
-              <form action="/" method="GET" className="flex-1 flex gap-2">
+            <div className="mt-4 sm:mt-6">
+              <form action="/" method="GET" className="flex gap-2">
                 {activeBrand !== "ALL" && (
                   <input type="hidden" name="brand" value={activeBrand} />
                 )}
@@ -132,21 +134,22 @@ export default async function HomePage({
                   type="text"
                   name="q"
                   defaultValue={sp.q || ""}
-                  placeholder="搜索 Gemini Pro、Claude Max 20x、反重力、ChatGPT Team..."
-                  className="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none shadow-2xs"
+                  placeholder="搜 Gemini Pro、Claude Max、反重力..."
+                  className="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3.5 sm:px-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none shadow-2xs"
                 />
                 <button
                   type="submit"
-                  className="shrink-0 rounded-xl bg-blue-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 transition shadow-xs"
+                  className="shrink-0 rounded-xl bg-blue-600 px-4 sm:px-6 py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-blue-700 transition shadow-xs"
                 >
                   查底价
                 </button>
               </form>
             </div>
 
-            <div className="mt-4 flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1 text-xs text-slate-500 mr-1 font-medium">
-                <Filter className="h-3.5 w-3.5" /> 热门直查：
+            {/* 手机端横向单行顺滑滑动，桌面端自动折行 */}
+            <div className="mt-3.5 sm:mt-4 -mx-1 px-1 flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-1 sm:pb-0 sm:flex-wrap">
+              <span className="inline-flex shrink-0 items-center gap-1 text-xs text-slate-500 mr-0.5 font-medium">
+                <Filter className="h-3.5 w-3.5" /> 直查：
               </span>
               {brands.map((b) => {
                 const selected = activeBrand.toLowerCase() === b.toLowerCase();
@@ -154,35 +157,41 @@ export default async function HomePage({
                   <Link
                     key={b}
                     href={b === "ALL" ? "/" : `/?brand=${b}`}
-                    className={`rounded-lg px-3 py-1 text-xs font-semibold transition ${
+                    className={`shrink-0 rounded-lg px-3 py-1 text-xs font-semibold transition ${
                       selected
                         ? "bg-slate-900 text-white"
                         : "border border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
                     }`}
                   >
-                    {b === "ALL" ? "全部热门 AI" : b}
+                    {b === "ALL" ? "全部热门" : b}
                   </Link>
                 );
               })}
             </div>
           </div>
 
-          {/* 首屏直接可见的官方微信群二维码卡片 */}
-          <div className="flex flex-col items-center rounded-2xl border border-emerald-200 bg-white p-3.5 shadow-sm text-center">
-            <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
-              官方比价 · 跑付微信群
-            </span>
+          {/* 手机端紧凑横排长按扫码条，桌面端竖排二维码卡 */}
+          <div className="flex flex-row lg:flex-col items-center gap-3.5 lg:gap-0 rounded-2xl border border-emerald-200 bg-white p-3 sm:p-3.5 shadow-sm text-left lg:text-center">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={setting?.wechatQrUrl || "/wechat-group-qr.jpg"}
               alt="查AI价官方微信交流群二维码"
-              className="mt-2.5 h-40 w-40 rounded-xl object-contain border border-slate-100 bg-white p-1"
+              className="h-22 w-22 sm:h-28 sm:w-28 lg:mt-2.5 lg:h-40 lg:w-40 shrink-0 rounded-xl object-contain border border-slate-100 bg-white p-1"
             />
-            <div className="mt-2 text-xs font-bold text-slate-800">
-              微信扫码进实时行情群
-            </div>
-            <div className="mt-0.5 text-[11px] text-slate-500">
-              客服微信: <span className="font-semibold text-emerald-700">{setting?.wechatId || "Chuanxi0099"}</span>
+            <div className="min-w-0 flex-1 lg:mt-2">
+              <span className="inline-block rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[10px] sm:text-[11px] font-bold text-emerald-700">
+                官方比价 · 跑付微信群
+              </span>
+              <div className="mt-1.5 text-xs sm:text-sm lg:text-xs font-extrabold text-slate-900">
+                <span className="lg:hidden">长按识别二维码进实时行情群</span>
+                <span className="hidden lg:inline">微信扫码进实时行情群</span>
+              </div>
+              <div className="mt-0.5 text-[11px] text-slate-500 truncate">
+                客服微信:{" "}
+                <span className="font-semibold text-emerald-700">
+                  {setting?.wechatId || "Chuanxi0099"}
+                </span>
+              </div>
             </div>
           </div>
         </div>
@@ -394,7 +403,49 @@ export default async function HomePage({
           </div>
         </div>
 
-        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-2xs">
+        {/* 手机端原生竖排快照卡片（免左右横滑） */}
+        <div className="md:hidden space-y-2.5">
+          {liveFeedOffers.map(({ offer, product }) => (
+            <div
+              key={offer.id}
+              className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs space-y-2"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <Link
+                  href={`/products/${product.slug}`}
+                  className="rounded-md bg-blue-50 border border-blue-200 px-2 py-0.5 text-[11px] font-bold text-blue-700"
+                >
+                  {product.brand} · {product.category}
+                </Link>
+                <span className="text-base font-extrabold text-emerald-600">
+                  ¥{offer.priceCny.toFixed(2)}
+                </span>
+              </div>
+              <div className="text-xs font-bold text-slate-900 leading-snug line-clamp-2">
+                {offer.rawTitle}
+              </div>
+              <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-100 text-[11px]">
+                <div className="min-w-0 truncate text-slate-600">
+                  <span className="font-semibold text-slate-800">{offer.source.name}</span> ·{" "}
+                  <span className="text-emerald-700 font-medium">
+                    {offer.stockCount !== null ? `现货 ${offer.stockCount}` : offer.deliveryType}
+                  </span>
+                </div>
+                <a
+                  href={`/go/${offer.id}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-blue-600 px-2.5 py-1 font-bold text-white"
+                >
+                  去核验 <ExternalLink className="h-3 w-3" />
+                </a>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* 桌面端完整宽表格 */}
+        <div className="hidden md:block overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-2xs">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
               <tr>

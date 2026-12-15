@@ -78,7 +78,7 @@ export function ContactWidget({
                   className="h-52 w-52 rounded-xl object-contain bg-white p-1.5 border border-slate-200 shadow-xs"
                 />
                 <span className="mt-2 text-xs font-bold text-emerald-800">
-                  微信扫一扫加入「查AI价.com」官方交流群
+                  手机长按识别 / 微信扫一扫加入官方交流群
                 </span>
               </div>
 
@@ -177,10 +177,11 @@ export function ContactWidget({
           <button
             type="button"
             onClick={() => setOpen(true)}
-            className="flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs sm:text-sm font-bold text-emerald-800 hover:bg-emerald-100 transition shadow-2xs"
+            className="flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 sm:px-3 py-1.5 text-xs sm:text-sm font-bold text-emerald-800 hover:bg-emerald-100 transition shadow-2xs shrink-0"
           >
-            <QrCode className="h-4 w-4 text-emerald-600" />
-            <span>扫码进微信群</span>
+            <QrCode className="h-4 w-4 text-emerald-600 shrink-0" />
+            <span className="sm:hidden">进微信群</span>
+            <span className="hidden sm:inline">扫码进微信群</span>
           </button>
 
           {/* 鼠标悬停即刻弹出高清微信群二维码，免点击直扫 */}
@@ -204,7 +205,7 @@ export function ContactWidget({
           </div>
         </div>
       ) : (
-        <div className="fixed bottom-5 right-5 z-40 flex flex-col items-end gap-2">
+        <div className="fixed bottom-18 right-3.5 md:bottom-5 md:right-5 z-40 flex flex-col items-end gap-2">
           {/* 桌面端右下角常驻悬浮小二维码卡（可随时扫码） */}
           <button
             type="button"
@@ -225,10 +226,11 @@ export function ContactWidget({
           <button
             type="button"
             onClick={() => setOpen(true)}
-            className="flex items-center gap-2 rounded-full border border-emerald-300 bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white shadow-lg shadow-emerald-600/25 hover:bg-emerald-700 transition"
+            className="flex items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-600 px-3.5 py-2 md:px-4 md:py-2.5 text-xs font-bold text-white shadow-lg shadow-emerald-600/25 hover:bg-emerald-700 transition"
           >
-            <MessageSquare className="h-4 w-4" />
-            <span>微信群二维码 / 客服</span>
+            <MessageSquare className="h-3.5 w-3.5 md:h-4 md:w-4" />
+            <span className="sm:hidden">群/客服</span>
+            <span className="hidden sm:inline">微信群二维码 / 客服</span>
           </button>
         </div>
       )}

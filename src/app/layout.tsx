@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import {
   Activity,
@@ -11,11 +11,19 @@ import {
 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { ContactWidget } from "@/components/ContactWidget";
+import { MobileBottomNav } from "@/components/MobileBottomNav";
 import "./globals.css";
 
 const defaultSiteName = process.env.NEXT_PUBLIC_SITE_NAME || "AI 价格雷达 (AIRadar)";
 
 export const dynamic = "force-dynamic";
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 5,
+  viewportFit: "cover",
+};
 
 export const metadata: Metadata = {
   title: {
@@ -61,7 +69,7 @@ export default async function RootLayout({
 
   return (
     <html lang="zh-CN">
-      <body className="min-h-screen flex flex-col bg-slate-50 text-slate-900 antialiased">
+      <body className="min-h-screen flex flex-col bg-slate-50 pb-16 md:pb-0 text-slate-900 antialiased overflow-x-hidden">
         {/* 顶部清爽公告条 */}
         {setting.announcement && (
           <div className="border-b border-blue-100 bg-blue-50/90 px-4 py-1.5 text-xs text-blue-900">
@@ -99,42 +107,42 @@ export default async function RootLayout({
               </div>
             </Link>
 
-            <nav className="flex items-center gap-1 sm:gap-1.5 text-xs sm:text-sm">
+            <nav className="flex items-center gap-1.5 text-xs sm:text-sm">
               <Link
                 href="/"
-                className="flex items-center gap-1 rounded-lg px-2.5 py-1.5 font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-950 transition"
+                className="hidden md:flex items-center gap-1 rounded-lg px-2.5 py-1.5 font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-950 transition"
               >
                 <Activity className="h-4 w-4 text-emerald-600" />
                 <span>订阅比价</span>
               </Link>
               <Link
                 href="/relays"
-                className="flex items-center gap-1 rounded-lg px-2.5 py-1.5 font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-950 transition"
+                className="hidden md:flex items-center gap-1 rounded-lg px-2.5 py-1.5 font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-950 transition"
               >
                 <Cpu className="h-4 w-4 text-blue-600" />
                 <span>API 中转</span>
               </Link>
               <Link
                 href="/paofu"
-                className="flex items-center gap-1 rounded-lg px-2.5 py-1.5 font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-950 transition"
+                className="hidden md:flex items-center gap-1 rounded-lg px-2.5 py-1.5 font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-950 transition"
               >
                 <Coins className="h-4 w-4 text-amber-500" />
                 <span>跑付收量</span>
               </Link>
               <Link
                 href="/guides"
-                className="flex items-center gap-1 rounded-lg px-2.5 py-1.5 font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-950 transition"
+                className="hidden md:flex items-center gap-1 rounded-lg px-2.5 py-1.5 font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-950 transition"
               >
                 <BookOpen className="h-4 w-4 text-blue-600" />
-                <span className="hidden sm:inline">AI 资讯与避坑</span>
-                <span className="sm:hidden">资讯</span>
+                <span>AI 资讯与避坑</span>
               </Link>
               <Link
                 href="/submit"
-                className="hidden sm:flex items-center gap-1 rounded-lg px-2.5 py-1.5 font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-950 transition"
+                className="flex items-center gap-1 rounded-lg border border-slate-200 md:border-transparent bg-slate-50 md:bg-transparent px-2.5 py-1.5 font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-950 transition"
               >
-                <PlusCircle className="h-4 w-4 text-slate-500" />
-                <span>申请收录</span>
+                <PlusCircle className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-slate-500" />
+                <span className="md:hidden">入驻</span>
+                <span className="hidden md:inline">申请收录</span>
               </Link>
 
               <ContactWidget info={contactInfo} variant="header" />
@@ -144,8 +152,9 @@ export default async function RootLayout({
 
         <main className="flex-1">{children}</main>
 
-        {/* 右下角全局悬浮客服按钮 */}
+        {/* 右下角全局悬浮客服按钮 + 手机端固定底部导航栏 */}
         <ContactWidget info={contactInfo} variant="floating" />
+        <MobileBottomNav />
 
         {/* 明亮清爽页脚 */}
         <footer className="mt-16 border-t border-slate-200 bg-white py-10 text-xs text-slate-500">
