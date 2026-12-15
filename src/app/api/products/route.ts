@@ -7,7 +7,10 @@ function checkAdmin(req: NextRequest): boolean {
   return token === expected;
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  if (!checkAdmin(req)) {
+    return NextResponse.json({ error: "管理口令错误" }, { status: 401 });
+  }
   const products = await prisma.product.findMany({
     orderBy: { sortOrder: "asc" },
     include: { _count: { select: { offers: true } } },

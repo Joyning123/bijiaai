@@ -106,3 +106,16 @@ export async function PATCH(req: NextRequest) {
 
   return NextResponse.json({ ok: true });
 }
+
+export async function DELETE(req: NextRequest) {
+  if (!checkAdmin(req)) {
+    return NextResponse.json({ error: "管理口令错误" }, { status: 401 });
+  }
+  const { searchParams } = new URL(req.url);
+  const id = searchParams.get("id");
+  if (!id) {
+    return NextResponse.json({ error: "缺少 ID" }, { status: 400 });
+  }
+  await prisma.submission.delete({ where: { id } });
+  return NextResponse.json({ ok: true });
+}

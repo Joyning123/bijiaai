@@ -101,6 +101,7 @@ interface SubmissionRow {
   contact: string;
   note: string | null;
   status: string;
+  createdAt?: string;
 }
 
 interface CollectLogRow {
@@ -124,11 +125,13 @@ interface DryRunItem {
   baitReason: string | null;
 }
 
-export default function AdminPage() {
+export function AdminConsoleClient() {
   const [adminToken, setAdminToken] = useState("");
+  const [unlocked, setUnlocked] = useState(false);
+  const [authError, setAuthError] = useState("");
   const [activeTab, setActiveTab] = useState<
-    "contacts" | "scrapers" | "relays" | "rss" | "skus" | "paofu" | "seo"
-  >("scrapers");
+    "submissions" | "contacts" | "scrapers" | "relays" | "rss" | "skus" | "paofu" | "seo"
+  >("submissions");
   const [msg, setMsg] = useState<string>("");
   const [busy, setBusy] = useState(false);
 
@@ -217,24 +220,36 @@ export default function AdminPage() {
   const [rlFeatured, setRlFeatured] = useState(false);
 
   async function loadAll(token = adminToken) {
-    const headers = { "x-admin-token": token };
+    if (!token || !token.trim()) {
+      setUnlocked(false);
+      return;
+    }
+    const headers = { "x-admin-token": token.trim() };
     const [rSources, rRelays, rRss, rProds, rPaofu, rSubs, rSettings, rLogs] = await Promise.all([
-      fetch("/api/sources"),
-      fetch("/api/relays"),
-      fetch("/api/rss-feeds"),
-      fetch("/api/products"),
-      fetch("/api/paofu"),
+      fetch("/api/sources", { headers }),
+      fetch("/api/relays", { headers }),
+      fetch("/api/rss-feeds", { headers }),
+      fetch("/api/products", { headers }),
+      fetch("/api/paofu", { headers }),
       fetch("/api/submissions", { headers }),
       fetch("/api/settings", { headers }),
       fetch("/api/collect", { headers }),
     ]);
+
+    if (!rSubs.ok) {
+      setUnlocked(false);
+      setAuthError("管理口令不正确，请核对后重新输入");
+      return;
+    }
+    setAuthError("");
+    setUnlocked(true);
+    setSubmissions((await rSubs.json()).submissions || []);
 
     if (rSources.ok) setSources((await rSources.json()).sources || []);
     if (rRelays.ok) setRelays((await rRelays.json()).relays || []);
     if (rRss.ok) setRssFeeds((await rRss.json()).feeds || []);
     if (rProds.ok) setProducts((await rProds.json()).products || []);
     if (rPaofu.ok) setPaofuBoards((await rPaofu.json()).boards || []);
-    if (rSubs.ok) setSubmissions((await rSubs.json()).submissions || []);
     if (rLogs.ok) setLogs((await rLogs.json()).logs || []);
     fetch("/api/seo-push", { headers })
       .then((r) => (r.ok ? r.json() : null))
@@ -635,10 +650,23 @@ export default function AdminPage() {
   }
 
   async function handleReviewSubmission(id: string, action: "approve" | "reject") {
-    await fetch("/api/submissions", {
+    const res = await fetch("/api/submissions", {
       method: "PATCH",
       headers: { "Content-Type": "application/json", "x-admin-token": adminToken },
       body: JSON.stringify({ id, action }),
+    });
+    if (res.ok) {
+      setMsg(action === "approve" ? "✅ 已批准该入驻申请并自动写入前台目录！" : "已驳回该申请。");
+    } else {
+      setMsg("❌ 审批失败，请先在右上角输入正确口令并点【确认解锁】");
+    }
+    await loadAll();
+  }
+
+  async function handleDeleteSubmission(id: string) {
+    await fetch(`/api/submissions?id=${id}`, {
+      method: "DELETE",
+      headers: { "x-admin-token": adminToken },
     });
     await loadAll();
   }
@@ -773,6 +801,56 @@ export default function AdminPage() {
 
   const pendingSubs = submissions.filter((s) => s.status === "pending");
 
+  // 未通过口令验证前：绝不渲染任何后台数据、模块按钮或店铺数量！只显示独立门禁锁屏
+  if (!unlocked) {
+    return (
+      <div className="mx-auto max-w-md px-4 py-20">
+        <div className="rounded-3xl border border-slate-200 bg-white p-8 shadow-xl space-y-5">
+          <div className="space-y-1.5 text-center">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 border border-blue-200 text-blue-600">
+              <KeyRound className="h-6 w-6" />
+            </div>
+            <h1 className="text-xl font-extrabold text-slate-900">站长私有管理门禁</h1>
+            <p className="text-xs text-slate-500">
+              本页面与全部数据接口已开启双重口令鉴权，未授权无法读取任何配置。
+            </p>
+          </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (typeof window !== "undefined") {
+                window.localStorage.setItem("airadar_admin_token", adminToken.trim());
+              }
+              loadAll(adminToken.trim());
+            }}
+            className="space-y-3 text-xs"
+          >
+            <input
+              type="password"
+              autoFocus
+              placeholder="请输入站长管理口令..."
+              value={adminToken}
+              onChange={(e) => setAdminToken(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-3 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
+            />
+            {authError && (
+              <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 font-semibold text-rose-700">
+                {authError}
+              </div>
+            )}
+            <button
+              type="submit"
+              className="w-full rounded-xl bg-blue-600 py-3 text-sm font-bold text-white hover:bg-blue-700 transition shadow-2xs"
+            >
+              验证口令并进入后台 →
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 space-y-6">
       {/* 顶部明亮控制头 */}
@@ -791,9 +869,17 @@ export default function AdminPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span
+            className={`rounded-full px-2.5 py-1 font-bold ${
+              unlocked
+                ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                : "bg-amber-50 text-amber-700 border border-amber-200"
+            }`}
+          >
+            {unlocked ? "🔓 已解锁后台权限" : "🔒 未解锁（输口令点右侧按钮）"}
+          </span>
           <KeyRound className="h-4 w-4 text-slate-400" />
-          <span className="font-medium text-slate-600">后台口令:</span>
           <input
             type="password"
             placeholder="输入后台管理口令"
@@ -804,14 +890,58 @@ export default function AdminPage() {
                 window.localStorage.setItem("airadar_admin_token", e.target.value);
               }
             }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") loadAll(adminToken);
+            }}
             onBlur={() => loadAll(adminToken)}
-            className="w-36 rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-slate-900"
+            className="w-40 rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-slate-900"
           />
+          <button
+            type="button"
+            onClick={() => {
+              setUnlocked(false);
+              setAdminToken("");
+              if (typeof window !== "undefined") {
+                window.localStorage.removeItem("airadar_admin_token");
+              }
+            }}
+            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-bold text-slate-700 hover:bg-slate-100 transition"
+          >
+            退出锁定
+          </button>
         </div>
       </div>
 
-      {/* 5 大清晰配置模块切换 */}
+      {pendingSubs.length > 0 && activeTab !== "submissions" && (
+        <div className="flex items-center justify-between rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs">
+          <span className="font-extrabold text-amber-900">
+            🔔 当前有 {pendingSubs.length} 条商家入驻 / 申请收录待你审核！
+          </span>
+          <button
+            type="button"
+            onClick={() => setActiveTab("submissions")}
+            className="rounded-lg bg-amber-600 px-3 py-1.5 font-bold text-white hover:bg-amber-700"
+          >
+            立即去审核 →
+          </button>
+        </div>
+      )}
+
+      {/* 8 大清晰配置模块切换（第一项就是申请收录审核） */}
       <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3 text-xs font-bold">
+        <button
+          type="button"
+          onClick={() => setActiveTab("submissions")}
+          className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 transition ${
+            activeTab === "submissions"
+              ? "bg-blue-600 text-white shadow-xs"
+              : pendingSubs.length > 0
+                ? "border-2 border-amber-400 bg-amber-50 text-amber-900 hover:bg-amber-100"
+                : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+          }`}
+        >
+          📥 申请收录审核 (待审 {pendingSubs.length} / 共 {submissions.length})
+        </button>
         <button
           type="button"
           onClick={() => setActiveTab("scrapers")}
@@ -887,7 +1017,7 @@ export default function AdminPage() {
           }`}
         >
           <Coins className="h-3.5 w-3.5" />
-          6. 跑付号台 & 审核 ({pendingSubs.length})
+          6. 跑付号台管理 ({paofuBoards.length})
         </button>
 
         <button
@@ -906,6 +1036,207 @@ export default function AdminPage() {
       {msg && (
         <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-800">
           {msg}
+        </div>
+      )}
+
+      {/* ==================== TAB 0: 申请收录审核专区（独立第一屏） ==================== */}
+      {activeTab === "submissions" && (
+        <div className="space-y-6">
+          {!unlocked && (
+            <div className="rounded-2xl border border-amber-300 bg-amber-50 p-5 text-xs text-amber-900 font-semibold">
+              ⚠️ 请先在页面右上角输入后台管理口令，然后点击【确认解锁】即可查看全部申请收录记录！
+            </div>
+          )}
+
+          <section className="rounded-3xl border border-slate-200 bg-white p-6 space-y-4 shadow-2xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-base font-extrabold text-slate-900">
+                  待审核的入驻申请 ({pendingSubs.length})
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  别人从网站前台【申请收录】页面（/submit）提交的发卡网、API 中转站或跑付号台都会实时汇总到这里。点「批准上线」即可一键入库！
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => loadAll(adminToken)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100"
+              >
+                <RefreshCw className="h-3.5 w-3.5" /> 刷新最新申请
+              </button>
+            </div>
+
+            {pendingSubs.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-8 text-center text-xs text-slate-500">
+                当前暂无待审核的新申请（之前收到的申请已在下方历史记录表中）。
+              </div>
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {pendingSubs.map((sub) => (
+                  <div
+                    key={sub.id}
+                    className="rounded-2xl border-2 border-amber-300 bg-amber-50/50 p-4 text-xs space-y-2"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-extrabold text-slate-900 text-sm">{sub.shopName}</span>
+                      <span className="rounded-full bg-white border border-amber-300 px-2.5 py-0.5 font-bold text-amber-800">
+                        {sub.subType === "paofu"
+                          ? "跑付号台"
+                          : sub.subType === "relay"
+                            ? "API 中转站"
+                            : `发卡网 (${sub.templateType})`}
+                      </span>
+                    </div>
+                    {sub.shopUrl && (
+                      <div className="text-blue-600 font-medium break-all">
+                        网址：
+                        <a
+                          href={sub.shopUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="hover:underline"
+                        >
+                          {sub.shopUrl}
+                        </a>
+                      </div>
+                    )}
+                    <div className="font-bold text-slate-800 select-all">
+                      对方联系方式：{sub.contact}
+                    </div>
+                    {sub.note && <div className="text-slate-600">补充说明：{sub.note}</div>}
+                    <div className="flex gap-2 pt-2">
+                      <button
+                        type="button"
+                        onClick={() => handleReviewSubmission(sub.id, "approve")}
+                        className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3.5 py-2 font-bold text-white hover:bg-emerald-700"
+                      >
+                        <Check className="h-3.5 w-3.5" /> 批准上线
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleReviewSubmission(sub.id, "reject")}
+                        className="inline-flex items-center gap-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2 font-semibold text-slate-700 hover:text-rose-600"
+                      >
+                        <X className="h-3.5 w-3.5" /> 驳回
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* 历史全部申请记录（保留商家联系方式，方便你主动加他们谈广告位/AFF返佣） */}
+          <section className="space-y-3">
+            <h3 className="text-sm font-extrabold text-slate-900">
+              全部历史申请记录 ({submissions.length}) —— 保留所有申请商家的微信/TG，方便你谈广告位与返佣
+            </h3>
+            <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-2xs">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-slate-200 bg-slate-50 font-semibold text-slate-600">
+                  <tr>
+                    <th className="px-4 py-3">提交时间</th>
+                    <th className="px-4 py-3">类型</th>
+                    <th className="px-4 py-3">店铺 / 平台名称 & 网址</th>
+                    <th className="px-4 py-3">对方联系方式</th>
+                    <th className="px-4 py-3">备注说明</th>
+                    <th className="px-4 py-3">状态</th>
+                    <th className="px-4 py-3 text-right">操作</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {submissions.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="px-4 py-8 text-center text-slate-400">
+                        {unlocked ? "暂无申请记录" : "解锁后台口令后显示全部申请记录"}
+                      </td>
+                    </tr>
+                  ) : (
+                    submissions.map((sub) => (
+                      <tr key={sub.id} className="hover:bg-slate-50/70">
+                        <td className="px-4 py-3 text-slate-500 whitespace-nowrap">
+                          {sub.createdAt
+                            ? new Date(sub.createdAt).toLocaleString("zh-CN", { hour12: false })
+                            : "-"}
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <span className="rounded bg-slate-100 px-2 py-0.5 font-semibold text-slate-700">
+                            {sub.subType === "paofu"
+                              ? "跑付号台"
+                              : sub.subType === "relay"
+                                ? "API中转"
+                                : "发卡网"}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="font-bold text-slate-900">{sub.shopName}</div>
+                          {sub.shopUrl && (
+                            <a
+                              href={sub.shopUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-[11px] text-blue-600 hover:underline break-all"
+                            >
+                              {sub.shopUrl}
+                            </a>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 font-bold text-blue-700 select-all">
+                          {sub.contact}
+                        </td>
+                        <td className="px-4 py-3 max-w-xs text-slate-600">
+                          {sub.note || "-"}
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          {sub.status === "approved" ? (
+                            <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 font-bold text-emerald-700">
+                              ✓ 已通过
+                            </span>
+                          ) : sub.status === "rejected" ? (
+                            <span className="rounded-full bg-rose-50 border border-rose-200 px-2.5 py-0.5 font-bold text-rose-700">
+                              已驳回
+                            </span>
+                          ) : (
+                            <span className="rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 font-bold text-amber-700">
+                              ● 待审核
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 text-right whitespace-nowrap space-x-2">
+                          {sub.status === "pending" && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => handleReviewSubmission(sub.id, "approve")}
+                                className="font-bold text-emerald-600 hover:underline"
+                              >
+                                批准
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleReviewSubmission(sub.id, "reject")}
+                                className="font-semibold text-amber-600 hover:underline"
+                              >
+                                驳回
+                              </button>
+                            </>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteSubmission(sub.id)}
+                            className="text-rose-500 hover:underline"
+                          >
+                            删除
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
         </div>
       )}
 
