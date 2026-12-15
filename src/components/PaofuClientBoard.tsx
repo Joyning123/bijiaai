@@ -234,30 +234,23 @@ export function PaofuClientBoard({
         })}
       </div>
 
-      {/* 发现更高价？联系站长撮合横幅 */}
-      <div className="rounded-3xl border border-blue-200 bg-gradient-to-r from-blue-50/80 via-white to-emerald-50/80 p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      {/* 号台入驻征集横幅（中立导航定位，不把站长私人微信误导为收号买方） */}
+      <div className="rounded-3xl border border-blue-200 bg-gradient-to-r from-blue-50/80 via-white to-emerald-50/80 p-5 sm:p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div className="space-y-1">
           <h3 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
-            <MessageCircle className="h-5 w-5 text-blue-600" />
-            发现别人报价更高？或者手里有大批量号源需要包量专台？
+            <MessageCircle className="h-5 w-5 text-blue-600 shrink-0" />
+            你是跑付收量号台运营方，或知道其他真实收量渠道？
           </h3>
-          <p className="text-xs text-slate-600">
-            直接私聊站长发送你的号型、模型及数量，帮你对接更高单价直收渠道 · 站长微信：
-            <strong className="text-emerald-700 ml-1">{ownerContacts.wechatId}</strong> · TG：
-            <strong className="text-blue-700 ml-1">{ownerContacts.telegramUser}</strong> · QQ：
-            <strong className="text-slate-900 ml-1">{ownerContacts.qqGroup}</strong>
+          <p className="text-xs text-slate-600 leading-relaxed">
+            本站仅中立聚合真实在营跑付号台的公开报价与官方对接入口（不代收账号、不赚号主差价）。欢迎真实号台免费提交入驻或更新实时单价。
           </p>
         </div>
-        {ownerContacts.telegramGroup && (
-          <a
-            href={ownerContacts.telegramGroup}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="shrink-0 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-blue-700 transition shadow-2xs"
-          >
-            加入 TG 跑付行情群 ↗
-          </a>
-        )}
+        <Link
+          href="/submit?type=paofu"
+          className="shrink-0 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-blue-700 transition shadow-2xs"
+        >
+          免费申请收录号台 →
+        </Link>
       </div>
 
       {/* 号台详情白底弹窗（兼容小屏手机滚动） */}
@@ -306,14 +299,23 @@ export function PaofuClientBoard({
               </p>
             </div>
 
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 text-xs space-y-1">
-              <div className="text-emerald-900 font-medium">直接对接联系方式：</div>
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 text-xs space-y-1.5">
+              <div className="text-emerald-900 font-medium">该号台公开对接渠道：</div>
               <div className="text-sm font-extrabold text-emerald-700 select-all">
                 {activeModal.contact}
               </div>
-              <div className="text-[11px] text-slate-500 pt-1">
-                如联系不上或需协助撮合，可加本站站长微信 <b>{ownerContacts.wechatId}</b> 或 TG{" "}
-                <b>{ownerContacts.telegramUser}</b>。
+              {activeModal.targetUrl && !activeModal.targetUrl.includes(".example.com") && (
+                <a
+                  href={activeModal.targetUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 hover:underline pt-0.5"
+                >
+                  直达该号台公开页面 / 供号面板 <ExternalLink className="h-3 w-3" />
+                </a>
+              )}
+              <div className="text-[11px] text-slate-500 pt-0.5">
+                风险提示：本站仅同步公开号台行情，上号前请自行向号台核实当日结算时段与规则。
               </div>
             </div>
 

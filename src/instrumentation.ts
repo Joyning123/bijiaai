@@ -24,8 +24,10 @@ export async function register() {
           lastPriceRunAt = Date.now();
           const { runScheduledFullCollection } = await import("@/lib/collectors");
           const { probeAllRelays } = await import("@/lib/collectors/relay-prober");
+          const { syncRealPaofuBoards } = await import("@/lib/collectors/paofu");
           await runScheduledFullCollection();
           await probeAllRelays();
+          await syncRealPaofuBoards();
         }
 
         // 2. 每 6 小时全自动更新中文 AI 资讯 + 生成今日底价日报 + 主动推送搜索引擎收录
