@@ -173,7 +173,9 @@ export default async function ProductDetailPage({
               {headlinePrice !== null ? `¥${headlinePrice.toFixed(2)}` : "暂无现货"}
             </div>
             <span className="mt-1 block text-[10px] sm:text-[11px] text-emerald-700/80">
-              担保店 {escrowValid.length} 条 · 独立站 {standaloneCount} 条(已隔离)
+              {standaloneCount > 0
+                ? `担保店 ${escrowValid.length} 条 · 独立站 ${standaloneCount} 条(已隔离)`
+                : `${escrowValid.length} 个平台担保渠道有货`}
             </span>
           </div>
 

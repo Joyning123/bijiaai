@@ -15,6 +15,41 @@ export async function GET(
     return NextResponse.redirect(new URL("/", _req.url));
   }
 
+  // 若该渠道已被站长风控下架（如无担保个人独立站/疑似跑路站），立即阻断跳转并给出防骗拦截页！
+  if (!offer.source.enabled) {
+    const blockedHtml = `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>⛔ 风控拦截：该渠道已下架 - 查AI价 (ChaAIJia.com)</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #fef2f2; color: #0f172a; display:flex; align-items:center; justify-content:center; min-height:100vh; margin:0; padding:20px; }
+    .card { max-width: 520px; background: #ffffff; border: 2px solid #fca5a5; border-radius: 24px; padding: 28px; box-shadow: 0 12px 32px rgba(220,38,38,0.12); }
+    .tag { display:inline-block; font-size:12px; background:#fef2f2; color:#dc2626; border:1px solid #fca5a5; padding:4px 12px; border-radius:99px; margin-bottom:12px; font-weight:800; }
+    a.btn { display:inline-block; background:#059669; color:#fff; text-decoration:none; padding:11px 20px; border-radius:12px; font-size:14px; font-weight:700; margin-top:12px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <span class="tag">⛔ 查AI价风控安全拦截</span>
+    <h2 style="margin:0 0 10px;font-size:20px;color:#991b1b;">已为您阻断前往高风险独立网站</h2>
+    <p style="color:#334155;font-size:14px;line-height:1.7;">
+      您点击的渠道 <b>${offer.source.name}</b> 属于无第三方寄售平台压款担保的个人独立网站（或收到用户异常反馈），已被本站风控系统下架拉黑！
+    </p>
+    <p style="color:#065f46;background:#ecfdf5;border:1px solid #a7f3d0;padding:12px;border-radius:12px;font-size:13px;line-height:1.6;">
+      🛡️ <b>安全建议</b>：请返回查AI价首页，仅在带有 <b>「16688平台担保」</b> 或 <b>「链动/寄售担保」</b> 标识的大平台担保店铺下单（平台压款结算、可投诉维权）。
+    </p>
+    <a class="btn" href="/">🛡️ 返回查AI价选购平台担保店 →</a>
+  </div>
+</body>
+</html>`;
+    return new NextResponse(blockedHtml, {
+      status: 410,
+      headers: { "Content-Type": "text/html; charset=utf-8" },
+    });
+  }
+
   await prisma.offer
     .update({
       where: { id: offer.id },

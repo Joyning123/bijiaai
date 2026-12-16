@@ -358,7 +358,7 @@ export function ProductOffersClient({
             渠道实时报价表（大平台寄售担保店与个人独立站严格分区）
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            默认仅展示 <strong>16688 数字商城</strong> 与 <strong>链动小铺/猫卡系寄售平台</strong>（平台统一收银压款、支持订单投诉冻结）；个人自建独立发卡站已单独隔离至风险区。
+            全站已开启风控过滤：仅收录 <strong>16688 数字商城</strong> 与 <strong>链动小铺/猫卡系寄售平台</strong>（平台统一收银压款、支持订单投诉冻结），高风险个人自建独立发卡站已全量拦截下架。
           </p>
         </div>
         <Link
@@ -404,17 +404,19 @@ export function ProductOffersClient({
         >
           链动 / 寄售担保 ({liandongOffers.length})
         </button>
-        <button
-          type="button"
-          onClick={() => setTab("standalone")}
-          className={`shrink-0 rounded-xl px-3.5 py-2 transition ${
-            tab === "standalone"
-              ? "bg-amber-600 text-white shadow-xs"
-              : "border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
-          }`}
-        >
-          ⚠️ 个人独立自建网站 ({standaloneOffers.length})
-        </button>
+        {standaloneOffers.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setTab("standalone")}
+            className={`shrink-0 rounded-xl px-3.5 py-2 transition ${
+              tab === "standalone"
+                ? "bg-amber-600 text-white shadow-xs"
+                : "border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
+            }`}
+          >
+            ⚠️ 个人独立自建网站 ({standaloneOffers.length})
+          </button>
+        )}
       </div>
 
       {/* 当切换到个人独立自建网站时，强制显示醒目高风险警示框 */}

@@ -290,11 +290,11 @@ export default async function HomePage({
 
                   <div className="flex items-center justify-between text-xs text-slate-500 pt-1">
                     <span>
-                      担保店 {escrowInStock.length} · 独立站{" "}
-                      {Math.max(0, stats.inStockCount - escrowInStock.length)}
+                      🛡️ {escrowInStock.length} 家担保店有货 · 中位价{" "}
+                      {stats.medianPrice ? `¥${stats.medianPrice.toFixed(0)}` : "-"}
                     </span>
                     <span className="inline-flex items-center gap-1 text-blue-600 font-semibold group-hover:translate-x-0.5 transition">
-                      分区比价 <ArrowRight className="h-3.5 w-3.5" />
+                      担保比价 <ArrowRight className="h-3.5 w-3.5" />
                     </span>
                   </div>
                 </div>
