@@ -11,6 +11,51 @@ function slugifyTitle(title: string): string {
   return `${ascii || "ai-news"}-${suffix}`;
 }
 
+// 严禁入库的推广软文、同行发卡网与第三方中转引流黑名单关键词
+const AD_SPAM_BLACKLIST = [
+  "[推广]",
+  "【推广】",
+  "推广]",
+  "[交易]",
+  "[二手]",
+  "源头放货",
+  "发卡",
+  "中转站",
+  "api中转",
+  "api 聚合",
+  "回帖送",
+  "进群领",
+  "送鸡蛋",
+  "抽奖",
+  "拼车",
+  "合租",
+  "代充",
+  "成品号",
+  "优惠码",
+  "返利",
+  "邀请码",
+  "1password",
+];
+
+// 通用社区/科技源必须命中真实 AI 核心词才允许入库，彻底杜绝无关水帖
+const AI_RELEVANCE_REGEX =
+  /\b(ai|llm|gpt|chatgpt|openai|claude|anthropic|gemini|deepmind|deepseek|cursor|windsurf|copilot|codex|grok|xai|perplexity|midjourney|sora|qwen|agent|mcp|vllm|ollama|huggingface|nvidia|transformer)\b|人工智能|大模型|智能体|算力|推理模型|豆包|通义千问|智谱|月之暗面|机器学习|深度学习/i;
+
+function isSpamOrOffTopicRssItem(title: string, summary: string): boolean {
+  const combined = `${title} ${summary}`.toLowerCase();
+  if (AD_SPAM_BLACKLIST.some((kw) => combined.includes(kw.toLowerCase()))) {
+    return true;
+  }
+  // 标题直接带野生域名推广（如 xxx.vip / xxx.shop / xxx.top / xxx.xyz）一律拦截
+  if (/\b[a-z0-9-]+\.(vip|shop|xyz|top|store|cfd|click|fun)\b/i.test(title)) {
+    return true;
+  }
+  if (!AI_RELEVANCE_REGEX.test(combined)) {
+    return true;
+  }
+  return false;
+}
+
 /**
  * 从数据库 RssFeed 表读取站长配置的所有启用 RSS 源并抓取最新 AI 资讯
  */
@@ -78,13 +123,17 @@ export async function collectAiRssNews(customFeedUrl?: string) {
         const parsedDate = dateText ? new Date(dateText) : new Date();
         const pubDate = isNaN(parsedDate.getTime()) ? new Date() : parsedDate;
 
-        if (title && link) {
-          entries.push({
-            title,
-            link,
-            summary: cleanSummary || `来自 ${feed.name} 的最新 AI 资讯动态。`,
-            pubDate,
-          });
+        if (title && link && !isSpamOrOffTopicRssItem(title, cleanSummary)) {
+          // 去掉 V2EX 等社区标题前缀的方括号节点噪音（保留干净标题利好 SEO）
+          const cleanTitle = title.replace(/^\[[^\]]{1,10}\]\s*/g, "").trim();
+          if (cleanTitle.length >= 6) {
+            entries.push({
+              title: cleanTitle,
+              link,
+              summary: cleanSummary || `来自 ${feed.name} 的最新 AI 资讯动态。`,
+              pubDate,
+            });
+          }
         }
       });
 
@@ -116,12 +165,13 @@ export async function collectAiRssNews(customFeedUrl?: string) {
 
 ${item.summary}
 
-### 原文链接与站内订阅底价参考
+### 站内订阅底价与开发者 API 成本参考
 
-- **资讯原文出处**：${item.link}
-- **获取成本对照**：如需体验相关模型订阅，可在右侧查看本站自动去噪对比的 **${
+- **订阅比价**：如需体验相关模型订阅，可在右侧查看本站 16688 / 链动平台担保店实时去噪对比的 **${
           matchedProd ? matchedProd.name : "主流 AI 会员"
-        }** 全网现货最低价，或前往【跑付收量】板块核对闲置额度回收行情。`;
+        }** 全网现货最低价；
+- **开发者 API 直连**：高频调用 Claude Code / Cursor / GPT / Gemini 接口可前往本站【API 中转】榜首查看严选低倍率企业通道 **TTKey (https://ttkey.si)**；
+- **闲置账号回血**：闲置豆包账号扫码出租或 Claude Max 额度变现可前往【跑付收量】板块核对今日行情。`;
 
         await prisma.article.create({
           data: {
