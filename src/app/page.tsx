@@ -12,7 +12,11 @@ import {
   TrendingDown,
 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
-import { formatRelativeTime, rankProductOffers } from "@/lib/pricing";
+import {
+  classifyShopPlatform,
+  formatRelativeTime,
+  rankProductOffers,
+} from "@/lib/pricing";
 
 export const dynamic = "force-dynamic";
 
@@ -85,9 +89,17 @@ export default async function HomePage({
   );
 
   const liveFeedOffers = enrichedProducts
-    .flatMap(({ product, stats }) =>
-      stats.validInStock.slice(0, 2).map((o) => ({ offer: o, product }))
-    )
+    .flatMap(({ product, stats }) => {
+      const escrowOnly = stats.validInStock.filter(
+        (o) => classifyShopPlatform(o.source).isEscrow
+      );
+      const picked = escrowOnly.length > 0 ? escrowOnly : stats.validInStock;
+      return picked.slice(0, 2).map((o) => ({
+        offer: o,
+        product,
+        platformMeta: classifyShopPlatform(o.source),
+      }));
+    })
     .slice(0, 10);
 
   const brands = [
@@ -215,9 +227,13 @@ export default async function HomePage({
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {enrichedProducts.map(({ product, stats }) => {
+            const escrowInStock = stats.validInStock.filter(
+              (o) => classifyShopPlatform(o.source).isEscrow
+            );
+            const displayLowest = escrowInStock[0]?.priceCny ?? stats.lowestPrice;
             const discountPct =
-              stats.lowestPrice && product.officialPriceCny > stats.lowestPrice
-                ? Math.round((1 - stats.lowestPrice / product.officialPriceCny) * 100)
+              displayLowest && product.officialPriceCny > displayLowest
+                ? Math.round((1 - displayLowest / product.officialPriceCny) * 100)
                 : null;
 
             return (
@@ -245,11 +261,13 @@ export default async function HomePage({
                 <div className="mt-5 pt-4 border-t border-slate-100 space-y-2">
                   <div className="flex items-baseline justify-between">
                     <div>
-                      <span className="text-xs text-slate-400 block">当前有货最低价</span>
-                      {stats.lowestPrice !== null ? (
+                      <span className="text-xs text-slate-400 block">
+                        {escrowInStock.length > 0 ? "🛡️ 担保店有货最低" : "当前有货最低价"}
+                      </span>
+                      {displayLowest !== null ? (
                         <div className="flex items-baseline gap-1">
                           <span className="text-2xl font-extrabold text-emerald-600">
-                            ¥{stats.lowestPrice.toFixed(2)}
+                            ¥{displayLowest.toFixed(2)}
                           </span>
                           <span className="text-xs text-slate-500">起</span>
                         </div>
@@ -272,11 +290,11 @@ export default async function HomePage({
 
                   <div className="flex items-center justify-between text-xs text-slate-500 pt-1">
                     <span>
-                      {stats.inStockCount} 家有货 · 中位价{" "}
-                      {stats.medianPrice ? `¥${stats.medianPrice.toFixed(0)}` : "-"}
+                      担保店 {escrowInStock.length} · 独立站{" "}
+                      {Math.max(0, stats.inStockCount - escrowInStock.length)}
                     </span>
                     <span className="inline-flex items-center gap-1 text-blue-600 font-semibold group-hover:translate-x-0.5 transition">
-                      比价详情 <ArrowRight className="h-3.5 w-3.5" />
+                      分区比价 <ArrowRight className="h-3.5 w-3.5" />
                     </span>
                   </div>
                 </div>
@@ -407,18 +425,23 @@ export default async function HomePage({
 
         {/* 手机端原生竖排快照卡片（免左右横滑） */}
         <div className="md:hidden space-y-2.5">
-          {liveFeedOffers.map(({ offer, product }) => (
+          {liveFeedOffers.map(({ offer, product, platformMeta }) => (
             <div
               key={offer.id}
               className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs space-y-2"
             >
               <div className="flex items-center justify-between gap-2">
-                <Link
-                  href={`/products/${product.slug}`}
-                  className="rounded-md bg-blue-50 border border-blue-200 px-2 py-0.5 text-[11px] font-bold text-blue-700"
-                >
-                  {product.brand} · {product.category}
-                </Link>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Link
+                    href={`/products/${product.slug}`}
+                    className="rounded-md bg-blue-50 border border-blue-200 px-2 py-0.5 text-[11px] font-bold text-blue-700"
+                  >
+                    {product.brand} · {product.category}
+                  </Link>
+                  <span className="rounded bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">
+                    {platformMeta.badge}
+                  </span>
+                </div>
                 <span className="text-base font-extrabold text-emerald-600">
                   ¥{offer.priceCny.toFixed(2)}
                 </span>
@@ -461,7 +484,7 @@ export default async function HomePage({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {liveFeedOffers.map(({ offer, product }) => (
+              {liveFeedOffers.map(({ offer, product, platformMeta }) => (
                 <tr key={offer.id} className="hover:bg-slate-50/80 transition">
                   <td className="px-4 py-3 whitespace-nowrap">
                     <Link
@@ -482,7 +505,12 @@ export default async function HomePage({
                     )}
                   </td>
                   <td className="px-4 py-3 whitespace-nowrap text-xs">
-                    <div className="text-slate-800 font-semibold">{offer.source.name}</div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-slate-800 font-semibold">{offer.source.name}</span>
+                      <span className="rounded bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">
+                        {platformMeta.shortLabel}
+                      </span>
+                    </div>
                     {offer.source.merchantContact && (
                       <div className="text-[11px] text-slate-500">
                         {offer.source.merchantContact}

@@ -164,6 +164,74 @@ export function formatRelativeTime(date: Date | null | undefined): string {
   return `${days}天前`;
 }
 
+export type ShopGroupType = "escrow_16688" | "escrow_liandong" | "standalone";
+
+export interface ShopPlatformMeta {
+  group: ShopGroupType;
+  isEscrow: boolean;
+  badge: string;
+  shortLabel: string;
+}
+
+const LIANDONG_ESCROW_HOSTS = [
+  "ldxp.cn",
+  "wzyp.cn",
+  "catfk.com",
+  "9.plus",
+  "shuka.cc",
+  "shop.niudan.cc",
+];
+
+/**
+ * 识别店铺归属平台类型：
+ * 1. escrow_16688: 16688 数字商城子店铺（大平台 T+1 压款结算、可投诉冻结）
+ * 2. escrow_liandong: 链动小铺 / 猫卡 / 鲸商城等大型多商户寄售担保平台 (/shop/XXXX)
+ * 3. standalone: 个人独立域名自建发卡站（无第三方寄售平台压款担保，需提示跑路风险）
+ */
+export function classifyShopPlatform(urlOrSource: string | { baseUrl?: string; scrapeUrl?: string }): ShopPlatformMeta {
+  const rawUrl =
+    typeof urlOrSource === "string"
+      ? urlOrSource
+      : urlOrSource.scrapeUrl || urlOrSource.baseUrl || "";
+  let host = "";
+  let pathname = "";
+  try {
+    const parsed = new URL(rawUrl);
+    host = parsed.hostname.toLowerCase();
+    pathname = parsed.pathname.toLowerCase();
+  } catch {
+    host = rawUrl.toLowerCase();
+  }
+
+  if (host === "16688.com.cn" || host.endsWith(".16688.com.cn")) {
+    return {
+      group: "escrow_16688",
+      isEscrow: true,
+      badge: "🛡️ 16688平台担保",
+      shortLabel: "16688担保",
+    };
+  }
+
+  const isLiandongHost = LIANDONG_ESCROW_HOSTS.some(
+    (d) => host === d || host.endsWith(`.${d}`)
+  );
+  if (isLiandongHost && pathname.includes("/shop/")) {
+    return {
+      group: "escrow_liandong",
+      isEscrow: true,
+      badge: "🛡️ 链动/寄售担保",
+      shortLabel: "链动系担保",
+    };
+  }
+
+  return {
+    group: "standalone",
+    isEscrow: false,
+    badge: "⚠️ 个人独立自建站",
+    shortLabel: "独立自建站",
+  };
+}
+
 export function formatOperatingDays(firstSeenAt: Date): string {
   const days = Math.max(1, Math.floor((Date.now() - new Date(firstSeenAt).getTime()) / 86400000));
   if (days >= 30) {

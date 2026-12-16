@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { classifyShopPlatform, type ShopGroupType } from "@/lib/pricing";
 import {
   Check,
   Coins,
@@ -175,6 +176,8 @@ export function AdminConsoleClient() {
   const [affParam, setAffParam] = useState("aff=airadar");
   const [merchantContact, setMerchantContact] = useState("");
   const [dryRunItems, setDryRunItems] = useState<DryRunItem[] | null>(null);
+  const [sourceGroupFilter, setSourceGroupFilter] = useState<"ALL" | ShopGroupType>("ALL");
+  const [sourceSearch, setSourceSearch] = useState("");
 
   // 3. RSS 抓取源配置
   const [newRssName, setNewRssName] = useState("");
@@ -1482,43 +1485,111 @@ export function AdminConsoleClient() {
             </div>
           </div>
 
-          {/* 已配置发卡网列表（支持点编辑直接改 URL/客服/启停/单抓） */}
+          {/* 已配置发卡网列表（按 16688 / 链动寄售担保 / 个人独立自建网站 分组筛选 & 搜索） */}
           <section className="space-y-3">
-            <h3 className="text-sm font-extrabold text-slate-900">
-              已配置的发卡网抓取源列表（点击「编辑」可随时替换成你找的真实卡网地址）
-            </h3>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h3 className="text-sm font-extrabold text-slate-900">
+                已配置的发卡网抓取源列表（已按大平台担保店与个人独立站自动分组）
+              </h3>
+              <input
+                value={sourceSearch}
+                onChange={(e) => setSourceSearch(e.target.value)}
+                placeholder="搜店铺名或网址..."
+                className="w-52 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900"
+              />
+            </div>
+
+            <div className="flex flex-wrap gap-2 text-xs font-bold">
+              {[
+                { key: "ALL" as const, label: `全部店铺 (${sources.length})` },
+                {
+                  key: "escrow_16688" as const,
+                  label: `🛡️ 16688商城 (${sources.filter((s) => classifyShopPlatform(s).group === "escrow_16688").length})`,
+                },
+                {
+                  key: "escrow_liandong" as const,
+                  label: `🛡️ 链动/寄售担保 (${sources.filter((s) => classifyShopPlatform(s).group === "escrow_liandong").length})`,
+                },
+                {
+                  key: "standalone" as const,
+                  label: `⚠️ 个人独立自建站 (${sources.filter((s) => classifyShopPlatform(s).group === "standalone").length})`,
+                },
+              ].map((g) => (
+                <button
+                  key={g.key}
+                  type="button"
+                  onClick={() => setSourceGroupFilter(g.key)}
+                  className={`rounded-xl px-3.5 py-2 transition ${
+                    sourceGroupFilter === g.key
+                      ? g.key === "standalone"
+                        ? "bg-amber-600 text-white"
+                        : "bg-slate-900 text-white"
+                      : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                  }`}
+                >
+                  {g.label}
+                </button>
+              ))}
+            </div>
+
             <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-2xs">
               <table className="w-full text-left text-xs">
                 <thead className="border-b border-slate-200 bg-slate-50 font-semibold text-slate-600">
                   <tr>
+                    <th className="px-4 py-3">归属平台</th>
                     <th className="px-4 py-3">店铺名称 & 客服</th>
                     <th className="px-4 py-3">抓取 URL</th>
-                    <th className="px-4 py-3">模式</th>
                     <th className="px-4 py-3">商品数</th>
                     <th className="px-4 py-3">启用状态</th>
                     <th className="px-4 py-3 text-right">操作</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {sources.map((s) => (
-                    <tr key={s.id} className="hover:bg-slate-50/70">
-                      <td className="px-4 py-3">
-                        <div className="font-bold text-slate-900">{s.name}</div>
-                        <div className="text-[11px] text-slate-500">
-                          {s.merchantContact || "未填客服"} · {s.affParam || "无AFF"}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 max-w-xs truncate text-slate-500">
-                        {s.scrapeUrl}
-                      </td>
-                      <td className="px-4 py-3">
-                        <span className="rounded bg-slate-100 px-2 py-0.5 font-medium text-slate-700">
-                          {s.adapterType}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 font-semibold text-slate-700">
-                        {s._count.offers} 条
-                      </td>
+                  {sources
+                    .filter((s) => {
+                      const meta = classifyShopPlatform(s);
+                      if (sourceGroupFilter !== "ALL" && meta.group !== sourceGroupFilter) {
+                        return false;
+                      }
+                      const q = sourceSearch.trim().toLowerCase();
+                      if (
+                        q &&
+                        !s.name.toLowerCase().includes(q) &&
+                        !s.scrapeUrl.toLowerCase().includes(q)
+                      ) {
+                        return false;
+                      }
+                      return true;
+                    })
+                    .map((s) => {
+                      const meta = classifyShopPlatform(s);
+                      return (
+                        <tr key={s.id} className="hover:bg-slate-50/70">
+                          <td className="px-4 py-3 whitespace-nowrap">
+                            <span
+                              className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${
+                                meta.group === "escrow_16688"
+                                  ? "bg-emerald-50 border border-emerald-200 text-emerald-700"
+                                  : meta.group === "escrow_liandong"
+                                    ? "bg-blue-50 border border-blue-200 text-blue-700"
+                                    : "bg-amber-50 border border-amber-300 text-amber-800"
+                              }`}
+                            >
+                              {meta.badge}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="font-bold text-slate-900">{s.name}</div>
+                            <div className="text-[11px] text-slate-500">
+                              {s.merchantContact || "未填客服"} · {s.affParam || "无AFF"}
+                            </div>
+                          </td>
+                          <td className="px-4 py-3 max-w-xs truncate text-slate-500">
+                            {s.scrapeUrl}
+                          </td>
+                          <td className="px-4 py-3 font-semibold text-slate-700">
+                            {s._count.offers} 条
+                          </td>
                       <td className="px-4 py-3">
                         <button
                           type="button"
@@ -1556,7 +1627,8 @@ export function AdminConsoleClient() {
                         </button>
                       </td>
                     </tr>
-                  ))}
+                      );
+                    })}
                 </tbody>
               </table>
             </div>
