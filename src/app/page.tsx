@@ -458,9 +458,7 @@ export default async function HomePage({
                 </div>
                 <a
                   href={`/go/${offer.id}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-blue-600 px-2.5 py-1 font-bold text-white"
+                  className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-blue-600 px-2.5 py-1.5 font-bold text-white touch-manipulation active:scale-95 transition"
                 >
                   去核验 <ExternalLink className="h-3 w-3" />
                 </a>

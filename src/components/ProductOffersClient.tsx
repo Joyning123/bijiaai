@@ -189,12 +189,10 @@ export function ProductOffersClient({
                   </div>
                   <a
                     href={`/go/${offer.id}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={`shrink-0 inline-flex items-center gap-1 rounded-xl px-3.5 py-2 text-xs font-bold text-white shadow-2xs ${
+                    className={`shrink-0 inline-flex items-center gap-1 rounded-xl px-3.5 py-2 text-xs font-bold text-white shadow-2xs touch-manipulation active:scale-95 transition ${
                       standaloneMode
-                        ? "bg-amber-600 hover:bg-amber-700"
-                        : "bg-blue-600 hover:bg-blue-700"
+                        ? "bg-amber-600 active:bg-amber-700"
+                        : "bg-blue-600 active:bg-blue-700"
                     }`}
                   >
                     {standaloneMode ? "谨慎核验" : "前往购买"} <ExternalLink className="h-3.5 w-3.5" />

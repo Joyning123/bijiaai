@@ -205,8 +205,8 @@ export function ContactWidget({
           </div>
         </div>
       ) : (
-        <div className="fixed bottom-18 right-3.5 md:bottom-5 md:right-5 z-40 flex flex-col items-end gap-2">
-          {/* 桌面端右下角常驻悬浮小二维码卡（可随时扫码） */}
+        <div className="hidden md:flex fixed bottom-6 right-6 z-40 flex-col items-end gap-2">
+          {/* 桌面端右下角常驻悬浮小二维码卡（手机端已由顶部常驻「进微信群」按钮承接，避免遮挡按钮） */}
           <button
             type="button"
             onClick={() => setOpen(true)}

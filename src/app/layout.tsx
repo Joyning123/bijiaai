@@ -69,7 +69,7 @@ export default async function RootLayout({
 
   return (
     <html lang="zh-CN">
-      <body className="min-h-screen flex flex-col bg-slate-50 pb-16 md:pb-0 text-slate-900 antialiased overflow-x-hidden">
+      <body className="min-h-screen flex flex-col bg-slate-50 pb-20 md:pb-0 text-slate-900 antialiased overflow-x-hidden">
         {/* 顶部清爽公告条 */}
         {setting.announcement && (
           <div className="border-b border-blue-100 bg-blue-50/90 px-4 py-1.5 text-xs text-blue-900">
