@@ -1,38 +1,39 @@
-# 多阶段轻量隔离构建 - 完全不依赖宿主机 Node / 数据库环境
 FROM node:22-alpine AS builder
 WORKDIR /app
 
-# Prisma 在 Alpine 下需要 openssl
-RUN apk add --no-cache openssl
+RUN apk upgrade --no-cache && apk add --no-cache openssl
 
-COPY package.json package-lock.json* ./
-RUN npm install
+COPY package.json ./
+RUN npm install --no-audit --no-fund
 
 COPY . .
 ENV DATABASE_URL="file:/app/data/airadar.db"
+ENV NEXT_TELEMETRY_DISABLED=1
 RUN npx prisma generate
 RUN npm run build
 
-# 运行阶段镜像
 FROM node:22-alpine AS runner
 WORKDIR /app
-RUN apk add --no-cache openssl
+RUN apk upgrade --no-cache && apk add --no-cache openssl
 
 ENV NODE_ENV=production
+ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3000
 ENV HOSTNAME="0.0.0.0"
+ENV HOME="/tmp"
 ENV DATABASE_URL="file:/app/data/airadar.db"
 
-COPY --from=builder /app/package.json ./package.json
-COPY --from=builder /app/node_modules ./node_modules
-COPY --from=builder /app/.next ./.next
-COPY --from=builder /app/public ./public
-COPY --from=builder /app/prisma ./prisma
-COPY --from=builder /app/src ./src
-COPY --from=builder /app/scripts ./scripts
-COPY --from=builder /app/docker-entrypoint.sh ./docker-entrypoint.sh
+COPY --from=builder --chown=node:node /app/package.json ./package.json
+COPY --from=builder --chown=node:node /app/node_modules ./node_modules
+COPY --from=builder --chown=node:node /app/.next ./.next
+COPY --from=builder --chown=node:node /app/public ./public
+COPY --from=builder --chown=node:node /app/prisma ./prisma
+COPY --from=builder --chown=node:node /app/src ./src
+COPY --from=builder --chown=node:node /app/scripts ./scripts
+COPY --from=builder --chown=node:node /app/docker-entrypoint.sh ./docker-entrypoint.sh
 
-RUN mkdir -p /app/data && sed -i 's/\r$//' /app/docker-entrypoint.sh && chmod +x /app/docker-entrypoint.sh
+RUN mkdir -p /app/data /app/.next/cache && chown -R node:node /app/data /app/.next/cache && chmod 0755 /app/docker-entrypoint.sh
 
+USER node
 EXPOSE 3000
 ENTRYPOINT ["sh", "/app/docker-entrypoint.sh"]

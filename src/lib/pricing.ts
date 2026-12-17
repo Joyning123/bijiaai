@@ -30,29 +30,40 @@ export function computeMedian(values: number[]): number {
     : Number(((sorted[mid - 1] + sorted[mid]) / 2).toFixed(2));
 }
 
+export function isMicroPriceSku(officialPriceCny: number): boolean {
+  return officialPriceCny <= 15;
+}
+
+const WARRANTY_RE = /质保|保\s*\d+\s*(天|月|周|小时)|保首登|售后|包补|包赔|翻车包换|官方直充|正规代充/i;
+
 /**
- * 检测某条报价是否为 ¥1 钓鱼/引流异常单
+ * 检测某条报价是否为 ¥1 钓鱼/引流异常单（兼容接码/邮箱/工具类微单价商品）
  */
 export function detectBaitOffer(
   rawTitle: string,
   priceCny: number,
-  referenceMedian: number
+  referenceMedian: number,
+  allowMicroPrice = false
 ): { isBait: boolean; reason: string | null } {
   const lower = rawTitle.toLowerCase();
-  const hitWord = BAIT_KEYWORDS.find((w) => lower.includes(w.toLowerCase()));
+  const hitWord = BAIT_KEYWORDS.find((w) => {
+    if (allowMicroPrice && w === "教程") return false;
+    return lower.includes(w.toLowerCase());
+  });
   if (hitWord) {
     return {
       isBait: true,
       reason: `标题命中引流/非实物词「${hitWord}」`,
     };
   }
-  if (priceCny <= 2.5) {
+  const minPrice = allowMicroPrice ? 0.04 : 2.5;
+  if (priceCny <= minPrice) {
     return {
       isBait: true,
       reason: `价格(¥${priceCny.toFixed(2)})过低，疑似引流专拍单`,
     };
   }
-  if (referenceMedian > 15 && priceCny < referenceMedian * 0.35) {
+  if (!allowMicroPrice && referenceMedian > 15 && priceCny < referenceMedian * 0.35) {
     return {
       isBait: true,
       reason: `价格(¥${priceCny.toFixed(2)})低于市场中位价(¥${referenceMedian.toFixed(2)})的 35%，触发异常低价熔断`,
@@ -67,8 +78,13 @@ export function detectBaitOffer(
  * 2. 缺货正常单（缺货 && 非钓鱼单）：沉底展示，不参与最低价计算
  * 3. 疑似钓鱼/引流异常单（isBait）：单独折叠到最底部警告区
  */
-export function rankProductOffers(offers: OfferWithSource[]) {
-  const normalCandidates = offers.filter((o) => !o.isBait && o.priceCny > 2.5);
+export function rankProductOffers(
+  offers: OfferWithSource[],
+  options?: { allowMicroPrice?: boolean }
+) {
+  const allowMicroPrice = Boolean(options?.allowMicroPrice);
+  const minFloor = allowMicroPrice ? 0.04 : 2.5;
+  const normalCandidates = offers.filter((o) => o.priceCny > minFloor && !detectBaitOffer(o.rawTitle, o.priceCny, 0, allowMicroPrice).isBait);
   const medianPrice = computeMedian(normalCandidates.map((o) => o.priceCny));
 
   const validInStock: OfferWithSource[] = [];
@@ -76,12 +92,13 @@ export function rankProductOffers(offers: OfferWithSource[]) {
   const baitOffers: OfferWithSource[] = [];
 
   for (const offer of offers) {
-    const dynamicCheck = detectBaitOffer(offer.rawTitle, offer.priceCny, medianPrice);
-    if (offer.isBait || dynamicCheck.isBait) {
+    const dynamicCheck = detectBaitOffer(offer.rawTitle, offer.priceCny, medianPrice, allowMicroPrice);
+    const persistedBait = !allowMicroPrice && offer.isBait;
+    if (persistedBait || dynamicCheck.isBait) {
       baitOffers.push({
         ...offer,
         isBait: true,
-        baitReason: offer.baitReason || dynamicCheck.reason,
+        baitReason: dynamicCheck.reason || offer.baitReason,
       });
     } else if (!offer.inStock || (offer.stockCount !== null && offer.stockCount <= 0)) {
       outOfStock.push(offer);
@@ -105,11 +122,15 @@ export function rankProductOffers(offers: OfferWithSource[]) {
   const highestPrice =
     validInStock.length > 0 ? validInStock[validInStock.length - 1].priceCny : null;
 
+  const warrantyOffers = validInStock.filter((o) => WARRANTY_RE.test(o.rawTitle));
+  const warrantyLowestPrice = warrantyOffers.length > 0 ? warrantyOffers[0].priceCny : null;
+
   return {
     validInStock,
     outOfStock,
     baitOffers,
     lowestPrice,
+    warrantyLowestPrice,
     highestPrice,
     medianPrice: medianPrice || null,
     inStockCount: validInStock.length,

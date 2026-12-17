@@ -12,6 +12,10 @@ export async function GET(
     return NextResponse.redirect(new URL("/relays", _req.url));
   }
 
+  const fromTag = _req.nextUrl.searchParams.get("from") || "direct";
+  const referer = (_req.headers.get("referer") || "").slice(0, 120);
+  console.log(JSON.stringify({ event: "outbound_click", kind: "relay", id: relay.id, name: relay.name, from: fromTag, referer, ts: new Date().toISOString() }));
+
   await prisma.apiRelay
     .update({
       where: { id: relay.id },

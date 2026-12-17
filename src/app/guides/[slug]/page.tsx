@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight, Cpu, ExternalLink, TrendingDown, Zap } from "lucide-react";
 import { prisma } from "@/lib/prisma";
+import { cachedQuery } from "@/lib/cache";
 import { rankProductOffers } from "@/lib/pricing";
 
 export const dynamic = "force-dynamic";
@@ -31,23 +32,25 @@ export default async function GuideArticlePage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const [article, featuredRelay, setting] = await Promise.all([
-    prisma.article.findUnique({
-      where: { slug },
-      include: {
-        relatedProduct: {
-          include: {
-            offers: { include: { source: true } },
+  const [article, featuredRelay, setting] = await cachedQuery(`guide:${slug}`, 90_000, () =>
+    Promise.all([
+      prisma.article.findUnique({
+        where: { slug },
+        include: {
+          relatedProduct: {
+            include: {
+              offers: { where: { source: { enabled: true } }, include: { source: true } },
+            },
           },
         },
-      },
-    }),
-    prisma.apiRelay.findFirst({
-      where: { enabled: true },
-      orderBy: [{ isFeatured: "desc" }, { latencyMs: "asc" }],
-    }),
-    prisma.siteSetting.findUnique({ where: { id: "default" } }).catch(() => null),
-  ]);
+      }),
+      prisma.apiRelay.findFirst({
+        where: { enabled: true },
+        orderBy: [{ isFeatured: "desc" }, { latencyMs: "asc" }],
+      }),
+      prisma.siteSetting.findUnique({ where: { id: "default" } }).catch(() => null),
+    ])
+  );
 
   if (!article) {
     notFound();
@@ -230,7 +233,7 @@ export default async function GuideArticlePage({
                 </div>
                 <div className="flex gap-2">
                   <a
-                    href={`/go/relay/${featuredRelay.id}`}
+                    href={`/go/relay/${featuredRelay.id}?from=guide_${article.slug}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex-1 inline-flex items-center justify-center gap-1 rounded-xl bg-slate-900 py-2 text-xs font-bold text-white hover:bg-blue-700 transition"

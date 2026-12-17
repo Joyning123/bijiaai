@@ -76,6 +76,9 @@ model Offer {
   product      Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
 
   @@unique([sourceId, rawTitle])
+  @@index([productId, inStock, isBait])
+  @@index([sourceId])
+  @@index([updatedAt])
 }
 
 // 4. 历史价格趋势快照表
@@ -117,6 +120,9 @@ model Article {
   publishedAt      DateTime @default(now())
 
   relatedProduct   Product? @relation(fields: [relatedProductId], references: [id], onDelete: SetNull)
+
+  @@index([publishedAt])
+  @@index([sourceUrl])
 }
 
 // 7. 跑付号台行情表（后台可新增、编辑价格/联系方式、切换状态）
@@ -202,6 +208,8 @@ model CollectLog {
   message     String
   durationMs  Int      @default(0)
   createdAt   DateTime @default(now())
+
+  @@index([createdAt])
 }
 
 // 10. 渠道 / 跑付号台自助提交申请表

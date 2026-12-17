@@ -5,22 +5,44 @@ services:
       dockerfile: Dockerfile
     container_name: airadar-isolated
     restart: unless-stopped
-    # 核心隔离 1：仅绑定在宿主机本地回环地址 127.0.0.1 的冷门高端口 13080
-    # 绝不占用宿主机现有的 80 / 443 / 3000 / 3306 / 5432 端口，外网也无法绕过 Nginx 直扫该端口
+    init: true
+    user: "1000:1000"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    # 核心隔离 1：仅绑定宿主机本地回环 127.0.0.1:13080，由 Caddy / Nginx 统一反代并输出 zstd
     ports:
       - "127.0.0.1:13080:3000"
     environment:
       - NODE_ENV=production
       - NODE_OPTIONS=--max-old-space-size=1024
+      - NEXT_TELEMETRY_DISABLED=1
+      - HOME=/tmp
       - DATABASE_URL=file:/app/data/airadar.db
+      - INTERNAL_SELF_ORIGIN=http://127.0.0.1:3000
       - NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL:-https://your-domain.com}
+      - NEXT_PUBLIC_SITE_NAME=${NEXT_PUBLIC_SITE_NAME:-查AI价 (ChaAIJia.com)}
+      - ADMIN_PATH_SECRET=${ADMIN_PATH_SECRET:-ops-change-me}
       - ADMIN_TOKEN=${ADMIN_TOKEN:-change_this_strong_password}
-    # 核心隔离 2：所有持久化数据仅存放在当前项目目录下的 ./data 文件夹，不污染宿主机任何系统目录
+    # 核心隔离 2：持久化 SQLite WAL 数据仅存放在 ./data 目录，零宿主机污染
     volumes:
       - ./data:/app/data
-    # 核心隔离 3：适配 200+ 发卡网并发采集，独立分配 1.5GB 内存上限（宿主机剩余 6GB+ 完整留给其他业务）
+    tmpfs:
+      - /tmp:size=64m,noexec,nosuid,nodev
+      - /app/.next/cache:size=64m,noexec,nosuid,nodev,uid=1000,gid=1000
+    # 核心隔离 3：适配 238+ 担保卡网并发采集，独立分配 1.5GB 内存上限
     mem_limit: 1536m
+    memswap_limit: 1536m
     cpus: 1.0
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/robots.txt >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
     networks:
       - airadar-private-net
 

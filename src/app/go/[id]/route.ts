@@ -50,6 +50,10 @@ export async function GET(
     });
   }
 
+  const fromTag = _req.nextUrl.searchParams.get("from") || "direct";
+  const referer = (_req.headers.get("referer") || "").slice(0, 120);
+  console.log(JSON.stringify({ event: "outbound_click", kind: "offer", id: offer.id, source: offer.source.name, price: offer.priceCny, from: fromTag, referer, ts: new Date().toISOString() }));
+
   await prisma.offer
     .update({
       where: { id: offer.id },

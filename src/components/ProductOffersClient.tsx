@@ -61,6 +61,11 @@ export function ProductOffersClient({
   const [tab, setTab] = useState<"escrow_all" | "escrow_16688" | "escrow_liandong" | "standalone">(
     escrowOffers.length > 0 ? "escrow_all" : "standalone"
   );
+  const [visibleCount, setVisibleCount] = useState<number>(24);
+  const switchTab = (next: "escrow_all" | "escrow_16688" | "escrow_liandong" | "standalone") => {
+    setTab(next);
+    setVisibleCount(24);
+  };
 
   const activeList =
     tab === "escrow_all"
@@ -95,7 +100,7 @@ export function ProductOffersClient({
     );
   }
 
-  function renderOffersView(list: SerializedOfferItem[], standaloneMode: boolean) {
+  function renderOffersView(list: SerializedOfferItem[], standaloneMode: boolean, paginate = false) {
     if (list.length === 0) {
       return (
         <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center text-xs text-slate-500">
@@ -104,11 +109,13 @@ export function ProductOffersClient({
       );
     }
 
+    const visibleList = paginate ? list.slice(0, visibleCount) : list;
+    const remaining = list.length - visibleList.length;
     return (
       <>
         {/* 手机端原生竖排商品比价卡片列表 */}
         <div className="md:hidden space-y-2.5">
-          {list.map((offer, idx) => {
+          {visibleList.map((offer, idx) => {
             let parsedTags: string[] = [];
             try {
               parsedTags = JSON.parse(offer.tags);
@@ -126,8 +133,8 @@ export function ProductOffersClient({
                       : "border-slate-200"
                 }`}
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-1.5">
+                <div className="flex items-start justify-between gap-2 min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                     {renderPlatformPill(offer)}
                     <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
                       <CheckCircle2 className="h-3 w-3" />
@@ -147,13 +154,13 @@ export function ProductOffersClient({
                     >
                       ¥{offer.priceCny.toFixed(2)}
                     </div>
-                    <span className="text-[10px] text-slate-400">
+                    <span suppressHydrationWarning className="text-[10px] text-slate-400">
                       {formatRelativeTime(new Date(offer.updatedAt))}
                     </span>
                   </div>
                 </div>
 
-                <div className="text-sm font-bold text-slate-900 leading-snug">{offer.rawTitle}</div>
+                <div className="text-sm font-bold text-slate-900 leading-snug break-words [overflow-wrap:anywhere]">{offer.rawTitle}</div>
 
                 {parsedTags.length > 0 && (
                   <div className="flex flex-wrap gap-1">
@@ -227,7 +234,7 @@ export function ProductOffersClient({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {list.map((offer, idx) => {
+              {visibleList.map((offer, idx) => {
                 let parsedTags: string[] = [];
                 try {
                   parsedTags = JSON.parse(offer.tags);
@@ -263,7 +270,7 @@ export function ProductOffersClient({
                           </span>
                         )}
                       </div>
-                      <div className="mt-1 text-[11px] text-slate-400">
+                      <div suppressHydrationWarning className="mt-1 text-[11px] text-slate-400">
                         {formatOperatingDays(new Date(offer.source.firstSeenAt))}
                       </div>
                       {offer.source.merchantContact && (
@@ -318,7 +325,7 @@ export function ProductOffersClient({
                       <div className="text-[11px] text-slate-400">{offer.deliveryType}</div>
                     </td>
 
-                    <td className="px-4 py-4 whitespace-nowrap align-top text-xs text-slate-400">
+                    <td suppressHydrationWarning className="px-4 py-4 whitespace-nowrap align-top text-xs text-slate-400">
                       {formatRelativeTime(new Date(offer.updatedAt))}
                     </td>
 
@@ -343,12 +350,31 @@ export function ProductOffersClient({
             </tbody>
           </table>
         </div>
+
+        {paginate && remaining > 0 && (
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setVisibleCount((n) => n + 30)}
+              className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-800 hover:border-blue-400 hover:text-blue-700 shadow-2xs transition"
+            >
+              展开更多现货报价（还有 {remaining} 条）
+            </button>
+            <button
+              type="button"
+              onClick={() => setVisibleCount(list.length)}
+              className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 transition"
+            >
+              一次全部展开 ({list.length})
+            </button>
+          </div>
+        )}
       </>
     );
   }
 
   return (
-    <section className="space-y-5">
+    <section className="space-y-5 min-w-0 max-w-full overflow-x-clip">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 flex items-center gap-2">
@@ -368,10 +394,10 @@ export function ProductOffersClient({
       </div>
 
       {/* 渠道安全分组切换栏 */}
-      <div className="-mx-1 px-1 flex items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap text-xs font-bold">
+      <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
         <button
           type="button"
-          onClick={() => setTab("escrow_all")}
+          onClick={() => switchTab("escrow_all")}
           className={`shrink-0 rounded-xl px-3.5 py-2 transition ${
             tab === "escrow_all"
               ? "bg-emerald-600 text-white shadow-xs"
@@ -382,7 +408,7 @@ export function ProductOffersClient({
         </button>
         <button
           type="button"
-          onClick={() => setTab("escrow_16688")}
+          onClick={() => switchTab("escrow_16688")}
           className={`shrink-0 rounded-xl px-3.5 py-2 transition ${
             tab === "escrow_16688"
               ? "bg-slate-900 text-white shadow-xs"
@@ -393,7 +419,7 @@ export function ProductOffersClient({
         </button>
         <button
           type="button"
-          onClick={() => setTab("escrow_liandong")}
+          onClick={() => switchTab("escrow_liandong")}
           className={`shrink-0 rounded-xl px-3.5 py-2 transition ${
             tab === "escrow_liandong"
               ? "bg-slate-900 text-white shadow-xs"
@@ -405,7 +431,7 @@ export function ProductOffersClient({
         {standaloneOffers.length > 0 && (
           <button
             type="button"
-            onClick={() => setTab("standalone")}
+            onClick={() => switchTab("standalone")}
             className={`shrink-0 rounded-xl px-3.5 py-2 transition ${
               tab === "standalone"
                 ? "bg-amber-600 text-white shadow-xs"
@@ -431,7 +457,7 @@ export function ProductOffersClient({
       )}
 
       {/* 当前选中分组的主列表 */}
-      {renderOffersView(activeList, isViewingStandalone)}
+      {renderOffersView(activeList, isViewingStandalone, true)}
 
       {/* 当默认停留在平台担保店视图时，底部额外提供折叠的「个人独立自建站」隔离区，既不混排又能查阅 */}
       {!isViewingStandalone && standaloneOffers.length > 0 && (

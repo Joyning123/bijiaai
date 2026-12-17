@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Activity, AlertCircle, Cpu } from "lucide-react";
 import { prisma } from "@/lib/prisma";
+import { cachedQuery } from "@/lib/cache";
 import { RelaysClientTable } from "@/components/RelaysClientTable";
 
 export const metadata: Metadata = {
@@ -12,10 +13,12 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function RelaysPage() {
-  const relays = await prisma.apiRelay.findMany({
-    where: { enabled: true },
-    orderBy: [{ isFeatured: "desc" }, { rechargeRateCny: "asc" }],
-  });
+  const relays = await cachedQuery("relays:list", 60_000, () =>
+    prisma.apiRelay.findMany({
+      where: { enabled: true },
+      orderBy: [{ isFeatured: "desc" }, { rechargeRateCny: "asc" }],
+    })
+  );
 
   const avgUptime =
     relays.length > 0

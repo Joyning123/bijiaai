@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
-import { computeMedian, detectBaitOffer } from "@/lib/pricing";
+import { invalidateCache } from "@/lib/cache";
+import { computeMedian, detectBaitOffer, isMicroPriceSku } from "@/lib/pricing";
 import { classifyRawTitle, type RawScrapedItem } from "./classifier";
 import {
   parseCustomRuleHtml,
@@ -188,10 +189,6 @@ export async function dryRunCollectUrl(
     }
   }
 
-  const median = computeMedian(
-    rawItems.filter((i) => i.priceCny > 2.5).map((i) => i.priceCny)
-  );
-
   const enriched: DryRunItemResult[] = [];
   for (const item of rawItems) {
     const cls = await classifyRawTitle(item.rawTitle, products, {
@@ -199,7 +196,9 @@ export async function dryRunCollectUrl(
       baseUrl: setting?.llmApiBaseUrl,
       model: setting?.llmModel,
     });
-    const bait = detectBaitOffer(item.rawTitle, item.priceCny, median);
+    const matchedProd = products.find((p) => p.slug === cls.matchedSlug);
+    const allowMicro = matchedProd ? isMicroPriceSku(matchedProd.officialPriceCny) : false;
+    const bait = detectBaitOffer(item.rawTitle, item.priceCny, 0, allowMicro);
     enriched.push({
       ...item,
       matchedSlug: cls.matchedSlug,
@@ -281,7 +280,9 @@ export async function collectAndSaveSource(sourceId: string) {
       });
 
       const matchedProd = products.find((p) => p.slug === item.matchedSlug);
-      const finalProductId = existing?.productId ?? matchedProd?.id ?? null;
+      const finalProductId = matchedProd?.id ?? existing?.productId ?? null;
+      // 跳过未匹配到任何标准 AI 商品的无关杂货，避免 SQLite 膨胀与全表扫描变慢
+      if (!finalProductId) continue;
 
       await prisma.offer.upsert({
         where: {
@@ -291,10 +292,13 @@ export async function collectAndSaveSource(sourceId: string) {
           },
         },
         update: {
+          productId: finalProductId,
           priceCny: item.priceCny,
           inStock: item.inStock,
           stockCount: item.stockCount,
           deliveryType: item.deliveryType,
+          tags: JSON.stringify(item.tags),
+          riskNote: item.riskNote,
           targetUrl: item.targetUrl,
           isBait: item.isBait,
           baitReason: item.baitReason,
@@ -405,15 +409,31 @@ export async function runScheduledFullCollection() {
     let totalUpdated = 0;
     const errors: string[] = [];
 
-    for (const s of sources) {
-      try {
-        const r = await collectAndSaveSource(s.id);
-        totalUpdated += r.updatedCount;
-      } catch (err) {
-        errors.push(`${s.name}: ${err instanceof Error ? err.message : String(err)}`);
+    const BATCH_SIZE = 3;
+    for (let i = 0; i < sources.length; i += BATCH_SIZE) {
+      const batch = sources.slice(i, i + BATCH_SIZE);
+      const results = await Promise.allSettled(
+        batch.map((s) => collectAndSaveSource(s.id).then((r) => ({ s, r })))
+      );
+      for (let j = 0; j < results.length; j++) {
+        const res = results[j];
+        if (res.status === "fulfilled") {
+          totalUpdated += res.value.r.updatedCount;
+        } else {
+          const msg = res.reason instanceof Error ? res.reason.message : String(res.reason);
+          errors.push(`${batch[j].name}: ${msg}`);
+        }
       }
-      // 逐店释放事件循环 80ms，让 V8 GC 及时回收上一家店铺的 HTML/DOM 内存峰值
-      await new Promise((resolve) => setTimeout(resolve, 80));
+      await new Promise((resolve) => setTimeout(resolve, 120));
+    }
+    invalidateCache();
+
+    // 清理 7 天前的采集日志，避免 SQLite 无限膨胀
+    try {
+      const cutoff = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+      await prisma.collectLog.deleteMany({ where: { createdAt: { lt: cutoff } } });
+    } catch {
+      // ignore prune error
     }
 
     return { totalUpdated, sourcesChecked: sources.length, errors };

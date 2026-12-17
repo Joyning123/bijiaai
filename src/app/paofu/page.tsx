@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Coins, HelpCircle, ShieldAlert } from "lucide-react";
 import { prisma } from "@/lib/prisma";
+import { cachedQuery } from "@/lib/cache";
 import { PaofuClientBoard } from "@/components/PaofuClientBoard";
 
 export const metadata: Metadata = {
@@ -12,16 +13,26 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function PaofuPage() {
-  const [boards, setting] = await Promise.all([
-    prisma.paofuBoard.findMany({
-      orderBy: [{ sortOrder: "asc" }, { unitPriceCny: "desc" }],
-    }),
-    prisma.siteSetting.upsert({
-      where: { id: "default" },
-      update: {},
-      create: { id: "default" },
-    }),
-  ]);
+  const [boards, settingRaw] = await cachedQuery("paofu:list", 60_000, () =>
+    Promise.all([
+      prisma.paofuBoard.findMany({
+        orderBy: [{ sortOrder: "asc" }, { unitPriceCny: "desc" }],
+      }),
+      prisma.siteSetting.findUnique({ where: { id: "default" } }),
+    ])
+  );
+  const setting = settingRaw ?? {
+    id: "default",
+    siteName: "查AI价",
+    telegramUser: "@Jojo886",
+    telegramGroup: "https://t.me/Jojo886",
+    qqGroup: "3474338815",
+    wechatId: "Chuanxi0099",
+    wechatQrUrl: "/wechat-group-qr.jpg",
+    contactEmail: "bd@chaaijia.com",
+    contactNote: "",
+    announcement: "",
+  };
 
   const activeCount = boards.filter((b) => b.status === "收量中").length;
   const serializedBoards = boards.map((b) => ({

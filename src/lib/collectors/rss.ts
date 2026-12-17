@@ -39,7 +39,7 @@ const AD_SPAM_BLACKLIST = [
 
 // 通用社区/科技源必须命中真实 AI 核心词才允许入库，彻底杜绝无关水帖
 const AI_RELEVANCE_REGEX =
-  /\b(ai|llm|gpt|chatgpt|openai|claude|anthropic|gemini|deepmind|deepseek|cursor|windsurf|copilot|codex|grok|xai|perplexity|midjourney|sora|qwen|agent|mcp|vllm|ollama|huggingface|nvidia|transformer)\b|人工智能|大模型|智能体|算力|推理模型|豆包|通义千问|智谱|月之暗面|机器学习|深度学习/i;
+  /\b(ai|llm|gpt|chatgpt|openai|claude|anthropic|gemini|deepmind|deepseek|cursor|windsurf|copilot|codex|grok|xai|perplexity|midjourney|sora|qwen|agent|mcp|vllm|ollama|huggingface|transformer)\b|人工智能|大模型|智能体|算力|推理模型|豆包|通义千问|智谱|月之暗面|机器学习|深度学习/i;
 
 function isSpamOrOffTopicRssItem(title: string, summary: string): boolean {
   const combined = `${title} ${summary}`.toLowerCase();

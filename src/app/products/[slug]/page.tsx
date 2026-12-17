@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Globe } from "lucide-react";
+import { ArrowLeft, Cpu, ExternalLink, Globe, Zap } from "lucide-react";
 import { prisma } from "@/lib/prisma";
+import { cachedQuery } from "@/lib/cache";
 import {
   buildProductJsonLd,
   classifyShopPlatform,
+  isMicroPriceSku,
   rankProductOffers,
   type OfferWithSource,
 } from "@/lib/pricing";
@@ -48,27 +50,58 @@ function serializeOffers(list: OfferWithSource[]): SerializedOfferItem[] {
   });
 }
 
+
+async function getProductWithDetails(slug: string) {
+  return cachedQuery(`product:${slug}`, 60_000, () =>
+    prisma.product.findUnique({
+      where: { slug },
+      include: {
+        offers: {
+          where: { source: { enabled: true } },
+          include: { source: true },
+        },
+        snapshots: {
+          orderBy: { dateStr: "asc" },
+          take: 30,
+        },
+        articles: {
+          orderBy: { publishedAt: "desc" },
+          select: {
+            id: true,
+            slug: true,
+            title: true,
+            category: true,
+            summary: true,
+            publishedAt: true,
+          },
+        },
+      },
+    })
+  );
+}
+
+async function getFeaturedRelay() {
+  return cachedQuery("relay:featured", 60_000, () =>
+    prisma.apiRelay.findFirst({
+      where: { enabled: true },
+      orderBy: [{ isFeatured: "desc" }, { latencyMs: "asc" }],
+    })
+  );
+}
+
 export async function generateMetadata({
   params,
 }: {
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const product = await prisma.product.findUnique({
-    where: { slug },
-    include: {
-      offers: {
-        where: { source: { enabled: true } },
-        include: { source: true },
-      },
-    },
-  });
+  const product = await getProductWithDetails(slug);
 
   if (!product) {
     return { title: "未找到对应商品" };
   }
 
-  const stats = rankProductOffers(product.offers);
+  const stats = rankProductOffers(product.offers, { allowMicroPrice: isMicroPriceSku(product.officialPriceCny) });
   const escrowValid = stats.validInStock.filter((o) => classifyShopPlatform(o.source).isEscrow);
   const headlineLowest = escrowValid[0]?.priceCny ?? stats.lowestPrice;
   const lowText = headlineLowest ? `平台担保店最低 ¥${headlineLowest.toFixed(2)} 起 · ` : "";
@@ -90,31 +123,22 @@ export default async function ProductDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const product = await prisma.product.findUnique({
-    where: { slug },
-    include: {
-      offers: {
-        where: { source: { enabled: true } },
-        include: { source: true },
-      },
-      snapshots: {
-        orderBy: { dateStr: "asc" },
-        take: 30,
-      },
-      articles: {
-        orderBy: { publishedAt: "desc" },
-      },
-    },
-  });
+  const [product, featuredRelay] = await Promise.all([
+    getProductWithDetails(slug),
+    getFeaturedRelay(),
+  ]);
 
   if (!product) {
     notFound();
   }
 
-  const stats = rankProductOffers(product.offers);
-  const serializedValid = serializeOffers(stats.validInStock);
-  const serializedOut = serializeOffers(stats.outOfStock);
-  const serializedBait = serializeOffers(stats.baitOffers);
+  const stats = rankProductOffers(product.offers, { allowMicroPrice: isMicroPriceSku(product.officialPriceCny) });
+  const escrowSorted = stats.validInStock.filter((o) => classifyShopPlatform(o.source).isEscrow);
+  const standaloneSorted = stats.validInStock.filter((o) => !classifyShopPlatform(o.source).isEscrow);
+  const cappedValid = [...escrowSorted.slice(0, 120), ...standaloneSorted.slice(0, 30)];
+  const serializedValid = serializeOffers(cappedValid);
+  const serializedOut = serializeOffers(stats.outOfStock.slice(0, 30));
+  const serializedBait = serializeOffers(stats.baitOffers.slice(0, 30));
 
   const escrowValid = serializedValid.filter((o) => o.isEscrow);
   const standaloneCount = serializedValid.length - escrowValid.length;
@@ -213,6 +237,85 @@ export default async function ProductDetailPage({
         <PriceTrendChart points={product.snapshots} />
       </section>
 
+      {/* 三种购买路径对比（一鱼三吃：16688 低价买号 + ZovoCard 官号防封 + TTKey 高频 API） */}
+      <section className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4 flex flex-col justify-between gap-2">
+          <div>
+            <span className="inline-block rounded-full border border-emerald-200 bg-white px-2.5 py-0.5 text-[10.5px] font-bold text-emerald-700">
+              路径 1 · 追求极低价
+            </span>
+            <div className="mt-1.5 text-sm font-extrabold text-slate-950">16688 / 链动担保现货</div>
+            <div className="mt-1 text-xl font-extrabold text-emerald-600 tnum">
+              {headlinePrice !== null ? `¥${headlinePrice.toFixed(1)} 起` : "查看下方"}
+            </div>
+            <p className="mt-0.5 text-xs text-slate-600">
+              下方汇总 {stats.inStockCount} 条实时有货报价（精选低价前 120 条极速加载）
+            </p>
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-amber-200 bg-amber-50/40 p-4 flex flex-col justify-between gap-3">
+          <div>
+            <span className="inline-block rounded-full border border-amber-200 bg-white px-2.5 py-0.5 text-[10.5px] font-bold text-amber-700">
+              路径 2 · 官号防封自充
+            </span>
+            <div className="mt-1.5 text-sm font-extrabold text-slate-950">ZovoCard 虚拟卡直充</div>
+            <div className="mt-1 text-xl font-extrabold text-slate-900 tnum">
+              ≈ ¥{Math.round(product.officialPriceCny * 1.02)}
+            </div>
+            <p className="mt-0.5 text-xs text-slate-600">
+              自己官号绑卡不丢记录 · 专属邀请码 <strong className="font-mono">FM2RZZUF</strong>
+            </p>
+          </div>
+          <a
+            href={`/go/vcard/zovocard?from=product_${product.slug}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center justify-center gap-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-800 hover:border-blue-500 hover:text-blue-700 transition"
+          >
+            去 ZovoCard 极速开卡 <ExternalLink className="h-3.5 w-3.5" />
+          </a>
+        </div>
+
+        {featuredRelay && (
+          <div className="rounded-2xl border-2 border-blue-600/80 bg-gradient-to-br from-blue-50/80 via-white to-indigo-50/60 p-4 flex flex-col justify-between gap-3 shadow-2xs">
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1 rounded-full bg-blue-700 px-2.5 py-0.5 text-[10.5px] font-bold text-white">
+                  <Zap className="h-3 w-3" /> 路径 3 · 写代码最省
+                </span>
+                <span className="text-[11px] font-bold text-emerald-600 tnum">
+                  在线 {featuredRelay.latencyMs ?? 120}ms
+                </span>
+              </div>
+              <div className="mt-1.5 text-sm font-extrabold text-slate-950">{featuredRelay.name}</div>
+              <div className="mt-1 text-xl font-extrabold text-blue-700 tnum">
+                GPT {featuredRelay.gptRatio}x · Claude {featuredRelay.claudeRatio}x
+              </div>
+              <p className="mt-0.5 text-xs text-slate-600">
+                1元=1刀按量计费不封号，高频写代码月省 60%+
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <a
+                href={`/go/relay/${featuredRelay.id}?from=product_${product.slug}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex-1 inline-flex items-center justify-center gap-1 rounded-xl bg-slate-950 px-3 py-2 text-xs font-bold text-white hover:bg-blue-700 transition"
+              >
+                直达 TTKey <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+              <Link
+                href="/calculator"
+                className="inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+              >
+                <Cpu className="h-3.5 w-3.5 text-blue-600" /> 算省钱
+              </Link>
+            </div>
+          </div>
+        )}
+      </section>
+
       {/* 核心模块：16688 & 链动寄售担保专区 vs 个人独立自建网站严格隔离 */}
       <ProductOffersClient
         validInStock={serializedValid}
@@ -226,16 +329,16 @@ export default async function ProductDetailPage({
           <h2 className="text-base font-extrabold text-slate-900">
             买前必读：{product.brand} 选号避坑与动态资讯
           </h2>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 min-w-0">
             {product.articles.map((a) => (
               <Link
                 key={a.id}
                 href={`/guides/${a.slug}`}
-                className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs hover:border-blue-400 transition"
+                className="block min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs hover:border-blue-400 transition"
               >
                 <span className="text-[11px] text-blue-600 font-semibold">{a.category}</span>
-                <h3 className="mt-1 text-sm font-bold text-slate-900">{a.title}</h3>
-                <p className="mt-1 text-xs text-slate-500 line-clamp-2">{a.summary}</p>
+                <h3 className="mt-1 text-sm font-bold text-slate-900 break-words [overflow-wrap:anywhere]">{a.title}</h3>
+                <p className="mt-1 text-xs text-slate-500 line-clamp-2 break-words [overflow-wrap:anywhere]">{a.summary}</p>
               </Link>
             ))}
           </div>

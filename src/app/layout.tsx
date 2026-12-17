@@ -1,20 +1,14 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
-import {
-  Activity,
-  BookOpen,
-  Coins,
-  Cpu,
-  Megaphone,
-  PlusCircle,
-  Radar,
-} from "lucide-react";
 import { prisma } from "@/lib/prisma";
+import { cachedQuery } from "@/lib/cache";
+import { classifyShopPlatform, isMicroPriceSku, rankProductOffers } from "@/lib/pricing";
 import { ContactWidget } from "@/components/ContactWidget";
 import { MobileBottomNav } from "@/components/MobileBottomNav";
+import { SiteHeaderClient, type SearchIndexItem } from "@/components/SiteHeaderClient";
 import "./globals.css";
 
-const defaultSiteName = process.env.NEXT_PUBLIC_SITE_NAME || "AI 价格雷达 (AIRadar)";
+const defaultSiteName = process.env.NEXT_PUBLIC_SITE_NAME || "查AI价 (ChaAIJia.com)";
 
 export const dynamic = "force-dynamic";
 
@@ -27,216 +21,228 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   title: {
-    default: `${defaultSiteName} - AI 订阅实时比价、跑付收量行情与综合避坑指南`,
+    default: `${defaultSiteName} - AI 订阅实时比价、虚拟卡自充、API 中转测速与跑付行情终端`,
     template: `%s | ${defaultSiteName}`,
   },
   description:
-    "实时聚合 Gemini Pro、Claude Max/Pro、ChatGPT Plus、Cursor Pro 等 AI 订阅多卡网现货底价，汇总闲置额度跑付收量号台报价，并提供全球低价区汇率与综合 AI 资讯指南。",
+    "实时聚合 Gemini Pro、Claude Max/Pro、ChatGPT Plus、Cursor Pro 等 238+ 担保卡网现货底价，提供 ZovoCard 虚拟卡官号自充方案、API 中转实时测速与闲置额度跑付行情。",
 };
+
+async function getLayoutShellData() {
+  return cachedQuery("layout:shell:v3", 180_000, async () => {
+    const [settingRaw, products, relays, articles] = await Promise.all([
+      prisma.siteSetting.findUnique({ where: { id: "default" } }).catch(() => null),
+      prisma.product.findMany({
+        orderBy: { sortOrder: "asc" },
+        select: {
+          id: true,
+          slug: true,
+          name: true,
+          brand: true,
+          officialPriceCny: true,
+          offers: {
+            where: { source: { enabled: true } },
+            select: {
+              id: true,
+              rawTitle: true,
+              priceCny: true,
+              inStock: true,
+              stockCount: true,
+              isBait: true,
+              baitReason: true,
+              source: {
+                select: {
+                  id: true,
+                  name: true,
+                  baseUrl: true,
+                  scrapeUrl: true,
+                  isSponsored: true,
+                  firstSeenAt: true,
+                },
+              },
+            },
+          },
+        },
+      }),
+      prisma.apiRelay.findMany({
+        where: { enabled: true },
+        orderBy: [{ isFeatured: "desc" }, { rechargeRateCny: "asc" }],
+        take: 8,
+        select: {
+          id: true,
+          name: true,
+          baseUrl: true,
+          rechargeRateCny: true,
+          gptRatio: true,
+          claudeRatio: true,
+          latencyMs: true,
+        },
+      }),
+      prisma.article.findMany({
+        orderBy: { publishedAt: "desc" },
+        take: 15,
+        select: { slug: true, title: true, category: true },
+      }),
+    ]);
+
+    const tickerItems: Array<{ name: string; price: string; tag: string; href: string }> = [];
+    const searchIndex: SearchIndexItem[] = [];
+
+    for (const p of products) {
+      // Lightweight lowest escrow calculation
+      const stats = rankProductOffers(p.offers as never, { allowMicroPrice: isMicroPriceSku(p.officialPriceCny) });
+      const escrow = stats.validInStock.filter((o) => classifyShopPlatform(o.source).isEscrow);
+      const low = escrow[0]?.priceCny ?? stats.lowestPrice;
+      const shopCount = new Set((escrow.length ? escrow : stats.validInStock).map((o) => o.source.id)).size;
+
+      if (low && tickerItems.length < 6) {
+        const cleanBase = p.name
+          .split(/[\/（(]/)[0]
+          .replace(/(成品号|代充|独享月卡|满血订阅|订阅对比|与.*$)/g, "")
+          .trim();
+        const shortLabel =
+          cleanBase.toLowerCase().startsWith(p.brand.toLowerCase())
+            ? cleanBase
+            : `${p.brand} ${cleanBase}`;
+        tickerItems.push({
+          name: shortLabel.slice(0, 18),
+          price: `¥${low < 10 ? low.toFixed(2) : low.toFixed(1)}`,
+          tag: shopCount > 0 ? `${shopCount}店` : "行情",
+          href: `/products/${p.slug}`,
+        });
+      }
+      searchIndex.push({
+        kind: "product",
+        title: p.name,
+        subtitle: `${p.brand} · ${shopCount} 家担保现货 · 官价 ¥${Math.round(p.officialPriceCny)}`,
+        badge: low ? `¥${low < 10 ? low.toFixed(2) : low.toFixed(1)}` : "查看",
+        href: `/products/${p.slug}`,
+      });
+    }
+
+    const ttkey = relays[0];
+    if (ttkey) {
+      tickerItems.push({
+        name: "TTKey GPT API",
+        price: `¥${(ttkey.rechargeRateCny * ttkey.gptRatio).toFixed(2)}/刀`,
+        tag: `${ttkey.gptRatio}x`,
+        href: "/relays",
+      });
+    }
+    tickerItems.push({
+      name: "ZovoCard 虚拟卡",
+      price: "官号防封自充",
+      tag: "FM2RZZUF",
+      href: "/vcards",
+    });
+
+    for (const r of relays) {
+      searchIndex.push({
+        kind: "relay",
+        title: `[API中转] ${r.name}`,
+        subtitle: `GPT ${(r.rechargeRateCny * r.gptRatio).toFixed(2)}x · Claude ${(r.rechargeRateCny * r.claudeRatio).toFixed(2)}x · ${r.latencyMs}ms`,
+        badge: "中转榜",
+        href: "/relays",
+      });
+    }
+    for (const a of articles) {
+      searchIndex.push({
+        kind: "article",
+        title: `[AI资讯] ${a.title}`,
+        subtitle: a.category,
+        badge: "阅读",
+        href: `/guides/${a.slug}`,
+      });
+    }
+
+    return { setting: settingRaw, tickerItems, searchIndex };
+  });
+}
 
 export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const setting = await prisma.siteSetting
-    .upsert({
-      where: { id: "default" },
-      update: {},
-      create: { id: "default" },
-    })
-    .catch(() => ({
-      siteName: "AI 价格雷达",
-      telegramUser: "@airadar_admin",
-      telegramGroup: "https://t.me/airadar_official",
-      qqGroup: "645070979",
-      wechatId: "AIRadar_Service",
-      wechatQrUrl: "",
-      contactEmail: "bd@airadar.cc",
-      contactNote: "",
-      announcement: "",
-    }));
+  const { setting, tickerItems, searchIndex } = await getLayoutShellData();
 
   const contactInfo = {
-    telegramUser: setting.telegramUser,
-    telegramGroup: setting.telegramGroup,
-    qqGroup: setting.qqGroup,
-    wechatId: setting.wechatId,
-    wechatQrUrl: setting.wechatQrUrl,
-    contactEmail: setting.contactEmail,
-    contactNote: setting.contactNote,
+    telegramUser: setting?.telegramUser || "@Jojo886",
+    telegramGroup: setting?.telegramGroup || "https://t.me/Jojo886",
+    qqGroup: setting?.qqGroup || "3474338815",
+    wechatId: setting?.wechatId || "Chuanxi0099",
+    wechatQrUrl: setting?.wechatQrUrl || "/wechat-group-qr.jpg",
+    contactEmail: setting?.contactEmail || "bd@chaaijia.com",
+    contactNote: setting?.contactNote || "",
   };
+
+  const tickerDup = [...tickerItems, ...tickerItems];
 
   return (
     <html lang="zh-CN">
-      <body className="min-h-screen flex flex-col bg-slate-50 pb-20 md:pb-0 text-slate-900 antialiased overflow-x-hidden">
-        {/* 顶部清爽公告条 */}
-        {setting.announcement && (
-          <div className="border-b border-blue-100 bg-blue-50/90 px-4 py-1.5 text-xs text-blue-900">
-            <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
-              <div className="flex items-center gap-2 truncate">
-                <Megaphone className="h-3.5 w-3.5 shrink-0 text-blue-600" />
-                <span className="truncate font-medium">{setting.announcement}</span>
-              </div>
-              <span className="hidden sm:inline shrink-0 text-[11px] font-semibold text-blue-700">
-                客服微信: {setting.wechatId} · 客服QQ: {setting.qqGroup}
-              </span>
+      <body className="min-h-screen flex flex-col bg-[#f6f8fb] pb-[76px] md:pb-0 text-[#0b1220] antialiased overflow-x-hidden">
+        {/* Top Live CHAAIJIA INDEX Financial Ticker */}
+        <div className="flex h-[34px] items-center overflow-hidden border-b border-slate-800 bg-[#0b1220] text-xs text-slate-300">
+          <div className="z-10 flex h-full shrink-0 items-center gap-1.5 border-r border-slate-800 bg-[#111c33] px-3 text-[11px] font-extrabold tracking-wider text-white">
+            <span className="h-[7px] w-[7px] rounded-full bg-emerald-400 shadow-[0_0_0_3px_rgba(16,185,129,0.25)] animate-pulse" />
+            <span>CHAAIJIA INDEX</span>
+          </div>
+          <div className="flex-1 overflow-hidden">
+            <div className="ticker-track">
+              {tickerDup.map((item, i) => (
+                <Link
+                  key={`${item.name}-${i}`}
+                  href={item.href}
+                  className="inline-flex items-center gap-1.5 hover:text-white transition"
+                >
+                  <span className="font-medium text-slate-400">{item.name}</span>
+                  <span className="font-bold text-white tnum">{item.price}</span>
+                  <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">
+                    {item.tag}
+                  </span>
+                </Link>
+              ))}
             </div>
           </div>
-        )}
+        </div>
 
-        {/* 顶部明亮白底毛玻璃主导航栏 */}
-        <header className="sticky top-0 z-40 border-b border-slate-200/90 bg-white/90 backdrop-blur-md">
-          <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
-            <Link href="/" className="flex items-center gap-2.5 group shrink-0">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 text-white shadow-xs group-hover:bg-blue-700 transition">
-                <Radar className="h-5 w-5" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="font-extrabold tracking-tight text-slate-900 text-base">
-                    {setting.siteName || "AI 价格雷达"}
-                  </span>
-                  <span className="hidden lg:inline rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
-                    比价 · 跑付 · 资讯
-                  </span>
-                </div>
-                <p className="text-[11px] text-slate-500 hidden md:block">
-                  多卡网现货底价 · 闲置额度跑付收量 · AI 综合资讯
-                </p>
-              </div>
-            </Link>
-
-            <nav className="flex items-center gap-1.5 text-xs sm:text-sm">
-              <Link
-                href="/"
-                className="hidden md:flex items-center gap-1 rounded-lg px-2.5 py-1.5 font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-950 transition"
-              >
-                <Activity className="h-4 w-4 text-emerald-600" />
-                <span>订阅比价</span>
-              </Link>
-              <Link
-                href="/relays"
-                className="hidden md:flex items-center gap-1 rounded-lg px-2.5 py-1.5 font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-950 transition"
-              >
-                <Cpu className="h-4 w-4 text-blue-600" />
-                <span>API 中转</span>
-              </Link>
-              <Link
-                href="/paofu"
-                className="hidden md:flex items-center gap-1 rounded-lg px-2.5 py-1.5 font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-950 transition"
-              >
-                <Coins className="h-4 w-4 text-amber-500" />
-                <span>跑付收量</span>
-              </Link>
-              <Link
-                href="/guides"
-                className="hidden md:flex items-center gap-1 rounded-lg px-2.5 py-1.5 font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-950 transition"
-              >
-                <BookOpen className="h-4 w-4 text-blue-600" />
-                <span>AI 资讯与避坑</span>
-              </Link>
-              <Link
-                href="/submit"
-                className="flex items-center gap-1 rounded-lg border border-slate-200 md:border-transparent bg-slate-50 md:bg-transparent px-2.5 py-1.5 font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-950 transition"
-              >
-                <PlusCircle className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-slate-500" />
-                <span className="md:hidden">入驻</span>
-                <span className="hidden md:inline">申请收录</span>
-              </Link>
-
-              <ContactWidget info={contactInfo} variant="header" />
-            </nav>
-          </div>
-        </header>
+        {/* Commercial Sticky Header + Search Modal + Responsive Strip */}
+        <SiteHeaderClient
+          siteName={setting?.siteName || "查AI价"}
+          contactInfo={contactInfo}
+          searchIndex={searchIndex}
+        />
 
         <main className="flex-1">{children}</main>
 
-        {/* 右下角全局悬浮客服按钮 + 手机端固定底部导航栏 */}
+        {/* Desktop Floating Contact Pill + Mobile Fixed Bottom Nav */}
         <ContactWidget info={contactInfo} variant="floating" />
         <MobileBottomNav />
 
-        {/* 明亮清爽页脚 */}
-        <footer className="mt-16 border-t border-slate-200 bg-white py-10 text-xs text-slate-500">
-          <div className="mx-auto max-w-6xl px-4 space-y-6">
-            <div className="grid gap-6 sm:grid-cols-4 border-b border-slate-100 pb-6">
-              <div className="space-y-2">
-                <div className="font-extrabold text-slate-900 text-sm">
-                  {setting.siteName || "AI 价格雷达"}
-                </div>
-                <p className="text-slate-500 leading-relaxed">
-                  一站式 AI 订阅卡网实时去噪比价、API 中转延迟监测、闲置额度跑付收量看板与综合 AI 选品资讯终端。
-                </p>
+        {/* Clean Commercial Footer */}
+        <footer className="mt-12 border-t border-slate-200 bg-white py-7 text-xs text-slate-500">
+          <div className="mx-auto flex max-w-[1280px] flex-col sm:flex-row items-start sm:items-center justify-between gap-4 px-4 sm:px-5">
+            <div className="space-y-1">
+              <div>
+                <strong className="text-slate-900">{setting?.siteName || "查AI价"} (ChaAIJia.com)</strong>{" "}
+                · 全网 AI 订阅实时比价、虚拟卡官号自充、API 测速与跑付行情终端
               </div>
-
-              <div className="space-y-1.5">
-                <div className="font-bold text-slate-800">官方交流群与商务联系</div>
-                <div>客服/合作微信：<strong className="text-slate-800">{setting.wechatId}</strong></div>
-                <div>站长 Telegram：<strong className="text-slate-800">{setting.telegramUser}</strong></div>
-                {setting.telegramGroup && (
-                  <div>
-                    TG 联系通道：
-                    <a
-                      href={setting.telegramGroup}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-blue-600 font-medium hover:underline ml-1"
-                    >
-                      点击直连
-                    </a>
-                  </div>
-                )}
-                <div>站长客服 QQ：<strong className="text-slate-800">{setting.qqGroup}</strong></div>
-                <div>商务邮箱：{setting.contactEmail}</div>
-              </div>
-
-              <div className="space-y-1.5">
-                <div className="font-bold text-slate-800">微信扫码加入官方群</div>
-                <div className="inline-flex flex-col items-center rounded-xl border border-slate-200 bg-slate-50 p-2">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={setting.wechatQrUrl || "/wechat-group-qr.jpg"}
-                    alt="查AI价官方微信群二维码"
-                    className="h-28 w-28 rounded-lg object-contain bg-white p-1"
-                  />
-                  <span className="mt-1 text-[11px] font-semibold text-emerald-700">
-                    查AI价.com 实时比价交流群
-                  </span>
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <div className="font-bold text-slate-800">快捷导航与 SEO 索引</div>
-                <div className="flex flex-col gap-1.5">
-                  <Link href="/" className="hover:text-blue-600">
-                    AI 订阅实时底价雷达
-                  </Link>
-                  <Link href="/relays" className="hover:text-blue-600">
-                    AI API 中转站实时探活与倍率比价榜
-                  </Link>
-                  <Link href="/paofu" className="hover:text-blue-600">
-                    闲置额度跑付收量行情板
-                  </Link>
-                  <Link href="/guides" className="hover:text-blue-600">
-                    综合 AI 快讯与买前避坑指南
-                  </Link>
-                  <Link href="/submit" className="hover:text-blue-600">
-                    发卡商家 / 跑付号台免费入驻提交
-                  </Link>
-                  <Link href="/sitemap.xml" className="hover:text-blue-600">
-                    Sitemap.xml (搜索引擎索引)
-                  </Link>
-                </div>
+              <div className="text-[11.5px] text-slate-400">
+                站长微信 <strong className="font-mono text-slate-600">{contactInfo.wechatId}</strong> · QQ群{" "}
+                <strong className="font-mono text-slate-600">{contactInfo.qqGroup}</strong> · TG{" "}
+                <strong className="font-mono text-slate-600">{contactInfo.telegramUser}</strong> · 邮箱{" "}
+                <strong className="font-mono text-slate-600">{contactInfo.contactEmail}</strong>
               </div>
             </div>
-
-            <p className="leading-relaxed text-slate-500">
-              免责声明：本站仅自动聚合公开可见的市场价格快照、跑付收量报价与官方汇率基准，
-              <strong className="text-slate-700 font-semibold">
-                不售卖任何账号、不代收款项、不为任何第三方发卡渠道或号台做信用担保
-              </strong>
-              。第三方成品号、代充及跑付合作存在官方风控封号或售后限制风险，请在合作或付款前自行核实对方规则。
-            </p>
+            <div className="flex items-center gap-2">
+              <Link
+                href="/submit"
+                className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 font-bold text-slate-700 hover:bg-slate-100"
+              >
+                免费投稿收录
+              </Link>
+              <ContactWidget info={contactInfo} variant="footer" />
+            </div>
           </div>
         </footer>
       </body>

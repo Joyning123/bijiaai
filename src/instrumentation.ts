@@ -5,7 +5,10 @@
  */
 export async function register() {
   if (process.env.NEXT_RUNTIME === "nodejs") {
-    const globalRef = globalThis as unknown as { __airadarTimerStarted?: boolean };
+    const globalRef = globalThis as unknown as {
+      __airadarTimerStarted?: boolean;
+      __airadarTickRunning?: boolean;
+    };
     if (globalRef.__airadarTimerStarted) return;
     globalRef.__airadarTimerStarted = true;
 
@@ -13,6 +16,8 @@ export async function register() {
     let lastSeoOpsRunAt = Date.now();
 
     setInterval(async () => {
+      if (globalRef.__airadarTickRunning) return;
+      globalRef.__airadarTickRunning = true;
       try {
         const { prisma } = await import("@/lib/prisma");
         const setting = await prisma.siteSetting.findUnique({ where: { id: "default" } });
@@ -41,6 +46,8 @@ export async function register() {
         }
       } catch {
         // 后台容错，绝不中断主站访问
+      } finally {
+        globalRef.__airadarTickRunning = false;
       }
     }, 60 * 1000);
   }
