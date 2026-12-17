@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import Link from "next/link";
 import { CheckCircle2, Send } from "lucide-react";
 
 export default function SubmitChannelPage() {
@@ -12,6 +13,16 @@ export default function SubmitChannelPage() {
   const [note, setNote] = useState("");
   const [status, setStatus] = useState<"idle" | "loading" | "done" | "error">("idle");
   const [errMsg, setErrMsg] = useState("");
+  const [recentSubs, setRecentSubs] = useState<Array<{ id: string; subType: string; shopName: string; shopDomain: string; templateType: string; status: string; createdDate: string }>>([]);
+
+  useEffect(() => {
+    fetch("/api/submissions/public")
+      .then((r) => r.json())
+      .then((d) => {
+        if (Array.isArray(d?.items)) setRecentSubs(d.items);
+      })
+      .catch(() => {});
+  }, [status]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -205,6 +216,48 @@ export default function SubmitChannelPage() {
               {status === "loading" ? "正在提交..." : "提交审核"}
             </button>
           </form>
+        )}
+      </div>
+
+      {/* 公开收录审核公示列表 */}
+      <div className="mt-8 rounded-3xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xs space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-extrabold text-slate-900">最新渠道提交与审核公示</h2>
+            <p className="text-xs text-slate-500 mt-0.5">实时公开已提交商户审核进度，查看全站 238+ 已收录名录请点右侧链接</p>
+          </div>
+          <Link
+            href="/shops"
+            className="rounded-xl border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-700 hover:bg-blue-100 transition"
+          >
+            查看全部收录名录 →
+          </Link>
+        </div>
+
+        {recentSubs.length > 0 && (
+          <div className="divide-y divide-slate-100">
+            {recentSubs.slice(0, 10).map((sub) => (
+              <div key={sub.id} className="py-2.5 flex items-center justify-between gap-3 text-xs">
+                <div className="min-w-0">
+                  <div className="font-bold text-slate-900 truncate">{sub.shopName}</div>
+                  <div className="text-[11px] text-slate-400 truncate">
+                    {sub.templateType} · {sub.shopDomain} · {sub.createdDate}
+                  </div>
+                </div>
+                <span
+                  className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[10.5px] font-bold ${
+                    sub.status === "approved"
+                      ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                      : sub.status === "rejected"
+                        ? "border-rose-200 bg-rose-50 text-rose-700"
+                        : "border-amber-200 bg-amber-50 text-amber-700"
+                  }`}
+                >
+                  {sub.status === "approved" ? "已收录" : sub.status === "rejected" ? "未通过" : "审核中"}
+                </span>
+              </div>
+            ))}
+          </div>
         )}
       </div>
     </div>

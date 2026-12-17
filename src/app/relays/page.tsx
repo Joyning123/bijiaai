@@ -5,6 +5,7 @@ import { cachedQuery } from "@/lib/cache";
 import { RelaysClientTable } from "@/components/RelaysClientTable";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/relays" },
   title: "AI API 中转站实时探活与综合倍率比价榜 - Claude Code / Cursor / GPT 稳定通道",
   description:
     "每 20 分钟自动心跳探活监测主流 AI API 中转站可用率与响应延迟，统一按「充值系数 × 模型倍率」换算真实人民币成本，拒绝暗改倍率套路。",

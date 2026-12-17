@@ -8,10 +8,22 @@ export default function robots(): MetadataRoute.Robots {
     rules: [
       {
         userAgent: "*",
-        allow: ["/", "/products/", "/relays", "/paofu", "/guides/"],
-        disallow: ["/api/", "/go/"],
+        allow: [
+          "/",
+          "/products/",
+          "/shops",
+          "/vcards",
+          "/calculator",
+          "/relays",
+          "/paofu",
+          "/guides",
+          "/guides/",
+          "/submit",
+        ],
+        disallow: ["/api/", "/go/", "/console/"],
       },
     ],
     sitemap: `${siteUrl}/sitemap.xml`,
+    host: siteUrl,
   };
 }

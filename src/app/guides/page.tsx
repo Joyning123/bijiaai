@@ -6,6 +6,7 @@ import { cachedQuery } from "@/lib/cache";
 import { classifyShopPlatform, rankProductOffers } from "@/lib/pricing";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/guides" },
   title: "AI 综合资讯、每日底价日报与订阅避坑指南",
   description:
     "实时聚合最新 AI 模型动态、每日全网底价盘点与买前避坑评测，每篇指南均自动关联站内对应订阅现货最低价。",

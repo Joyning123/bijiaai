@@ -145,7 +145,51 @@ export default async function ProductDetailPage({
   const headlinePrice = escrowValid[0]?.priceCny ?? stats.lowestPrice;
 
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://chaaijia.com").replace(/\/$/, "");
-  const jsonLd = buildProductJsonLd(product, stats, siteUrl);
+  const productLd = buildProductJsonLd(product, stats, siteUrl);
+  const lowVal = stats.lowestPrice;
+  const lowTxt = lowVal !== null ? `¥${lowVal < 10 ? lowVal.toFixed(2) : lowVal.toFixed(1)}` : "实时更新中";
+  const jsonLd = [
+    productLd,
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "首页", item: `${siteUrl}/` },
+        { "@type": "ListItem", position: 2, name: product.brand, item: `${siteUrl}/` },
+        { "@type": "ListItem", position: 3, name: product.name, item: `${siteUrl}/products/${product.slug}` },
+      ],
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      mainEntity: [
+        {
+          "@type": "Question",
+          name: `${product.name}目前全网大平台担保最低价是多少？`,
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: `截至实时监测，${product.name}在 16688 与链动系担保店铺的现货最低价为 ${lowTxt}（官方参考约 ¥${Math.round(product.officialPriceCny)}），当前共有 ${stats.inStockCount} 条现货报价并已自动拦截 ${stats.baitOffers.length} 条异常钓鱼单。`,
+          },
+        },
+        {
+          "@type": "Question",
+          name: `不想买第三方成品号，如何给自己的 ${product.brand} 官号防封自充？`,
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: `可以通过查AI价实测收录的 ZovoCard 国际虚拟卡（专属邀请码 FM2RZZUF）或美区/菲区 Apple 礼品卡给自己的官方账号直接绑卡订阅，完整保留聊天记录与账单。`,
+          },
+        },
+        {
+          "@type": "Question",
+          name: `高频写代码或 API 调用选择订阅还是企业中转更划算？`,
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: `如果是 Claude Code / Codex / Cursor 重度编码用户，按量使用 TTKey 等低倍率企业 API 中转（GPT 0.15x / Claude 0.30x）通常比多份官方订阅节省 60% 以上且零封号风险。`,
+          },
+        },
+      ],
+    },
+  ];
 
   return (
     <div className="mx-auto max-w-6xl px-3.5 sm:px-4 py-5 sm:py-8 space-y-6 sm:space-y-8">

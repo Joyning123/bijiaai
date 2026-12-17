@@ -19,13 +19,46 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://chaaijia.com").replace(/\/$/, "");
+
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: {
-    default: `${defaultSiteName} - AI 订阅实时比价、虚拟卡自充、API 中转测速与跑付行情终端`,
+    default: `${defaultSiteName} Pro - AI 订阅比价、Codex 额度与接码、虚拟卡自充与 API 中转测速终端`,
     template: `%s | ${defaultSiteName}`,
   },
   description:
-    "实时聚合 Gemini Pro、Claude Max/Pro、ChatGPT Plus、Cursor Pro 等 238+ 担保卡网现货底价，提供 ZovoCard 虚拟卡官号自充方案、API 中转实时测速与闲置额度跑付行情。",
+    "实时聚合 238+ 16688 与链动担保卡网的 ChatGPT Plus/Pro、Codex 额度点数与提链、OpenAI/反重力接码、Gemini Pro、Claude Max、Kiro 与纯净海外邮箱底价，提供 ZovoCard 虚拟卡官号防封自充与 API 中转实时测速。",
+  keywords: [
+    "查AI价",
+    "AI订阅比价",
+    "ChatGPT Plus代充",
+    "Codex额度充值",
+    "Codex接码",
+    "OpenAI接码",
+    "反重力扫码",
+    "Gemini Pro年卡",
+    "Claude Max",
+    "Kiro Pro",
+    "ZovoCard虚拟卡",
+    "AI API中转测速",
+    "TTKey",
+  ],
+  alternates: { canonical: "./" },
+  openGraph: {
+    type: "website",
+    locale: "zh_CN",
+    url: SITE_URL,
+    siteName: defaultSiteName,
+    title: `${defaultSiteName} Pro - 全网 AI 订阅、Codex 接码、虚拟卡与 API 中转实时比价终端`,
+    description:
+      "238+ 担保店铺实时比价，自动标出质保底价并剔除 ¥1 钓鱼单，覆盖 20 大 AI 品类、ZovoCard 官号自充与低倍率 API 中转测速。",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: `${defaultSiteName} Pro - AI 订阅、Codex 接码与 API 中转实时比价终端`,
+    description: "238+ 担保店铺 20 大 AI SKU 实时比价 + 虚拟卡自充 + API 中转测速",
+  },
 };
 
 async function getLayoutShellData() {
@@ -181,6 +214,32 @@ export default async function RootLayout({
   return (
     <html lang="zh-CN">
       <body className="min-h-screen flex flex-col bg-[#f6f8fb] pb-[76px] md:pb-0 text-[#0b1220] antialiased overflow-x-hidden">
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify([
+              {
+                "@context": "https://schema.org",
+                "@type": "WebSite",
+                name: setting?.siteName || "查AI价",
+                alternateName: "ChaAIJia",
+                url: SITE_URL,
+                potentialAction: {
+                  "@type": "SearchAction",
+                  target: `${SITE_URL}/guides?q={search_term_string}`,
+                  "query-input": "required name=search_term_string",
+                },
+              },
+              {
+                "@context": "https://schema.org",
+                "@type": "Organization",
+                name: setting?.siteName || "查AI价",
+                url: SITE_URL,
+                email: contactInfo.contactEmail,
+              },
+            ]),
+          }}
+        />
         {/* Top Live CHAAIJIA INDEX Financial Ticker */}
         <div className="flex h-[34px] items-center overflow-hidden border-b border-slate-800 bg-[#0b1220] text-xs text-slate-300">
           <div className="z-10 flex h-full shrink-0 items-center gap-1.5 border-r border-slate-800 bg-[#111c33] px-3 text-[11px] font-extrabold tracking-wider text-white">
@@ -235,6 +294,12 @@ export default async function RootLayout({
               </div>
             </div>
             <div className="flex items-center gap-2">
+              <Link
+                href="/shops"
+                className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 font-bold text-slate-700 hover:bg-slate-100"
+              >
+                收录名录
+              </Link>
               <Link
                 href="/submit"
                 className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 font-bold text-slate-700 hover:bg-slate-100"

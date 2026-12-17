@@ -8,6 +8,7 @@ export const metadata: Metadata = {
   title: "AI 订阅与 API 成本对比计算器 - 官方原价 vs 16688月卡 vs TTKey中转",
   description:
     "按每月 GPT / Claude Token 消耗量与团队人数，实时测算官方订阅、第三方卡网月卡与低倍率 API 中转的真实人民币支出差价。",
+  alternates: { canonical: "/calculator" },
 };
 
 export const dynamic = "force-dynamic";
@@ -43,5 +44,20 @@ export default async function CalculatorPage() {
     };
   });
 
-  return <CostCalculatorClient {...data} />;
+  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://chaaijia.com").replace(/\/$/, "");
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "查AI价 AI 订阅与 API 成本对比计算器",
+    applicationCategory: "FinanceApplication",
+    operatingSystem: "Web",
+    url: `${siteUrl}/calculator`,
+    offers: { "@type": "Offer", price: "0", priceCurrency: "CNY" },
+  };
+  return (
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <CostCalculatorClient {...data} />
+    </>
+  );
 }

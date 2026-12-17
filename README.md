@@ -8,7 +8,7 @@
 
 <p align="center">
   <strong>买 AI 会员、充 Codex 额度、找海外接码或接大模型 API 前的真实底价核验终端 —— 默认仅看大平台担保店，自动标出质保底价并熔断 ¥1 钓鱼假低价。</strong><br/>
-  每 20 分钟实时巡检 <strong>238+ 家 16688 / 链动系担保店铺（7,100+ 条报价 / 3,900+ 条实时现货）</strong> 与 <strong>16+ 家 AI API 中转站网关</strong>，<br/>
+  每 20 分钟实时巡检 <strong>241+ 家 16688 / 链动系担保店铺（7,100+ 条报价 / 3,900+ 条实时现货）</strong> 与 <strong>16+ 家 AI API 中转站网关</strong>，<br/>
   一站式横向对比 <strong>ChatGPT Plus / Pro、Codex 额度与提链、Gemini Pro / AI Ultra (反重力)、Claude Max / Pro、OpenAI / 谷歌 / Claude 接码、纯净海外邮箱、Kiro Pro、Cursor、SuperGrok、Perplexity、Midjourney、Copilot、Windsurf、Apple 礼品卡</strong> 现货底价、<strong>ZovoCard 虚拟卡官号自充</strong>及闲置额度跑付行情。
 </p>
 
@@ -44,7 +44,8 @@
   <a href="https://chaaijia.com/relays">⚡ API 中转测速</a> ·
   <a href="https://chaaijia.com/calculator">🧮 省钱计算器</a> ·
   <a href="https://chaaijia.com/paofu">💰 跑付收量</a> ·
-  <a href="https://chaaijia.com/guides">📰 AI 资讯日报</a>
+  <a href="https://chaaijia.com/guides">📰 AI 资讯日报</a> ·
+  <a href="https://chaaijia.com/shops">📋 241+ 收录名录</a>
 </p>
 
 ---
@@ -63,7 +64,7 @@
 
 | 核心板块 | 解决的真实痛点 | 在线直达入口 |
 | :--- | :--- | :--- |
-| **1. 20 SKU 担保卡网去噪比价** | 自动抓取 **238+ 家 16688 / 链动系担保店铺**现货，默认严格隔离个人无担保独立站；同屏展示 **担保底价 + 质保底价 + 14 天走势**，支持一键打开「全部 238 家爬取店铺」可搜索抽屉 | [进入实时行情首页](https://chaaijia.com) |
+| **1. 20 SKU 担保卡网去噪比价** | 自动抓取 **241+ 家 16688 / 链动系担保店铺**现货，默认严格隔离个人无担保独立站；同屏展示 **担保底价 + 质保底价 + 14 天走势**，支持一键打开「全部 238 家爬取店铺」可搜索抽屉 | [进入实时行情首页](https://chaaijia.com) |
 | **2. Codex 额度 & 接码 & 邮箱专项** | 内置智能意图防串台与**微单价防误杀引擎**，精准分离「未接码成品号」与独立接码/纯净邮箱，低至 ¥0.05 邮箱、¥0.31 反重力验证、¥1.25 提链工具、¥68.8 Codex 额度全量收录 | [Codex 额度](https://chaaijia.com/products/codex-credits) / [接码验证](https://chaaijia.com/products/google-verify) |
 | **3. 虚拟卡官号防封自充专区** | 不想买成品号频繁换号丢聊天记录？实测收录 **ZovoCard 虚拟卡**（专属邀请码 `FM2RZZUF`），提供 `$20 / $100 / $200` 实付换算与 Apple 礼品卡对比 | [进入虚拟卡专区](https://chaaijia.com/vcards) |
 | **4. AI API 中转站实时监测榜** | 每 20 分钟对主流 Claude Code / Codex / OpenAI / Gemini 中转网关发起真实 HTTP 探活测速（`ms`），统一按 **`充值汇率 × 模型分组倍率`** 算出等价官方 `$1` 真实人民币成本 | [查看 API 中转监测榜](https://chaaijia.com/relays) |
