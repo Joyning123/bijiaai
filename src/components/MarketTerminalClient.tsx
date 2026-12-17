@@ -615,7 +615,7 @@ export function MarketTerminalClient({
               const targetHref =
                 item.subType === "relay" && item.matchedRelayId
                   ? `/go/relay/${item.matchedRelayId}?from=home_featured`
-                  : item.shopUrl;
+                  : `/go/shop/${item.id}?from=home_featured`;
               return (
                 <a
                   key={item.id}

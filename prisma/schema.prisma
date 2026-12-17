@@ -221,6 +221,23 @@ model Submission {
   templateType String
   contact      String
   note         String?
-  status       String   @default("pending")
-  createdAt    DateTime @default(now())
+  status       String    @default("pending") // pending | approved | rejected
+  isPinned     Boolean   @default(false)
+  sortOrder    Int       @default(0)
+  expiresAt    DateTime?
+  createdAt    DateTime  @default(now())
+}
+
+// 12. 外链点击与转化归因追踪表（驱动后台经营大盘与官方收录展位带量报表）
+model OutboundClick {
+  id         String   @id @default(cuid())
+  kind       String   // offer | relay | vcard | official_shop
+  targetId   String
+  targetName String
+  fromPage   String   @default("direct")
+  createdAt  DateTime @default(now())
+
+  @@index([kind, createdAt])
+  @@index([targetId, createdAt])
+  @@index([createdAt])
 }

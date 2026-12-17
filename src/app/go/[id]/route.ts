@@ -54,12 +54,24 @@ export async function GET(
   const referer = (_req.headers.get("referer") || "").slice(0, 120);
   console.log(JSON.stringify({ event: "outbound_click", kind: "offer", id: offer.id, source: offer.source.name, price: offer.priceCny, from: fromTag, referer, ts: new Date().toISOString() }));
 
-  await prisma.offer
-    .update({
-      where: { id: offer.id },
-      data: { clickCount: { increment: 1 } },
-    })
-    .catch(() => null);
+  await Promise.all([
+    prisma.offer
+      .update({
+        where: { id: offer.id },
+        data: { clickCount: { increment: 1 } },
+      })
+      .catch(() => null),
+    prisma.outboundClick
+      .create({
+        data: {
+          kind: "offer",
+          targetId: offer.productId || offer.id,
+          targetName: offer.source.name,
+          fromPage: fromTag.slice(0, 60),
+        },
+      })
+      .catch(() => null),
+  ]);
 
   let finalUrl = offer.targetUrl;
   if (offer.source.affParam) {

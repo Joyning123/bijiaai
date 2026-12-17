@@ -16,12 +16,24 @@ export async function GET(
   const referer = (_req.headers.get("referer") || "").slice(0, 120);
   console.log(JSON.stringify({ event: "outbound_click", kind: "relay", id: relay.id, name: relay.name, from: fromTag, referer, ts: new Date().toISOString() }));
 
-  await prisma.apiRelay
-    .update({
-      where: { id: relay.id },
-      data: { clickCount: { increment: 1 } },
-    })
-    .catch(() => null);
+  await Promise.all([
+    prisma.apiRelay
+      .update({
+        where: { id: relay.id },
+        data: { clickCount: { increment: 1 } },
+      })
+      .catch(() => null),
+    prisma.outboundClick
+      .create({
+        data: {
+          kind: "relay",
+          targetId: relay.id,
+          targetName: relay.name,
+          fromPage: fromTag.slice(0, 60),
+        },
+      })
+      .catch(() => null),
+  ]);
 
   let finalUrl = relay.baseUrl;
   if (relay.affInviteParam) {

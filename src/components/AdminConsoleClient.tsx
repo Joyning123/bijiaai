@@ -2,6 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { classifyShopPlatform, type ShopGroupType } from "@/lib/pricing";
+import { AdminOverviewPanel } from "@/components/admin/AdminOverviewPanel";
+import { AdminShowcasePanel, type AdminSubmissionRow } from "@/components/admin/AdminShowcasePanel";
+import { AdminArticlesPanel } from "@/components/admin/AdminArticlesPanel";
 import {
   Check,
   Coins,
@@ -17,6 +20,12 @@ import {
   Save,
   Search,
   Trash2,
+  Award,
+  BarChart3,
+  FileText,
+  LogOut,
+  Menu,
+  Rocket,
   X,
 } from "lucide-react";
 
@@ -132,8 +141,10 @@ export function AdminConsoleClient() {
   const [unlocked, setUnlocked] = useState(false);
   const [authError, setAuthError] = useState("");
   const [activeTab, setActiveTab] = useState<
-    "submissions" | "contacts" | "scrapers" | "relays" | "rss" | "skus" | "paofu" | "seo"
-  >("submissions");
+    "overview" | "submissions" | "articles" | "scrapers" | "relays" | "rss" | "skus" | "paofu" | "contacts" | "seo"
+  >("overview");
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [authChecking, setAuthChecking] = useState(true);
   const [msg, setMsg] = useState<string>("");
   const [busy, setBusy] = useState(false);
 
@@ -143,7 +154,7 @@ export function AdminConsoleClient() {
   const [rssFeeds, setRssFeeds] = useState<RssFeedRow[]>([]);
   const [products, setProducts] = useState<ProductRow[]>([]);
   const [paofuBoards, setPaofuBoards] = useState<PaofuRow[]>([]);
-  const [submissions, setSubmissions] = useState<SubmissionRow[]>([]);
+  const [submissions, setSubmissions] = useState<AdminSubmissionRow[]>([]);
   const [logs, setLogs] = useState<CollectLogRow[]>([]);
 
   // 1. 联系方式与全局抓取插件配置
@@ -224,12 +235,19 @@ export function AdminConsoleClient() {
   const [rlContact, setRlContact] = useState("");
   const [rlFeatured, setRlFeatured] = useState(false);
 
-  async function loadAll(token = adminToken) {
-    if (!token || !token.trim()) {
-      setUnlocked(false);
-      return;
+  async function loadAll(token = adminToken, viaCookie = false) {
+    const cleanTok = (token || "").trim();
+    if (!viaCookie && !cleanTok) {
+      const sessRes = await fetch("/api/admin/session").catch(() => null);
+      const sess = sessRes && sessRes.ok ? await sessRes.json() : null;
+      if (!sess?.authenticated) {
+        setUnlocked(false);
+        setAuthChecking(false);
+        return;
+      }
     }
-    const headers = { "x-admin-token": token.trim() };
+    const headers: Record<string, string> = {};
+    if (cleanTok) headers["x-admin-token"] = cleanTok;
     const [rSources, rRelays, rRss, rProds, rPaofu, rSubs, rSettings, rLogs] = await Promise.all([
       fetch("/api/sources", { headers }),
       fetch("/api/relays", { headers }),
@@ -243,11 +261,13 @@ export function AdminConsoleClient() {
 
     if (!rSubs.ok) {
       setUnlocked(false);
-      setAuthError("管理口令不正确，请核对后重新输入");
+      setAuthChecking(false);
+      if (cleanTok) setAuthError("管理口令不正确，请核对后重新输入");
       return;
     }
     setAuthError("");
     setUnlocked(true);
+    setAuthChecking(false);
     setSubmissions((await rSubs.json()).submissions || []);
 
     if (rSources.ok) setSources((await rSources.json()).sources || []);
@@ -286,20 +306,85 @@ export function AdminConsoleClient() {
   }
 
   useEffect(() => {
-    let initialToken = "admin888";
-    if (typeof window !== "undefined") {
-      setTestUrl(`${window.location.origin}/api/mock-shop`);
-      const saved = window.localStorage.getItem("airadar_admin_token");
-      if (saved) {
-        initialToken = saved;
-      } else if (window.location.hostname !== "localhost" && window.location.hostname !== "127.0.0.1") {
-        initialToken = "";
+    (async () => {
+      if (typeof window !== "undefined") {
+        setTestUrl(`${window.location.origin}/api/mock-shop`);
       }
-      setAdminToken(initialToken);
-    }
-    loadAll(initialToken);
+      // 1. Try 7-day HttpOnly cookie session first
+      const sessRes = await fetch("/api/admin/session").catch(() => null);
+      const sess = sessRes && sessRes.ok ? await sessRes.json() : null;
+      if (sess?.authenticated) {
+        await loadAll("", true);
+        return;
+      }
+      // 2. Fallback to saved token (legacy)
+      let saved = "";
+      if (typeof window !== "undefined") {
+        saved = window.localStorage.getItem("airadar_admin_token") || "";
+        if (saved) setAdminToken(saved);
+      }
+      if (saved) {
+        await loadAll(saved);
+      } else {
+        setAuthChecking(false);
+      }
+    })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  async function handleLoginSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setAuthError("");
+    const tok = adminToken.trim();
+    if (!tok) {
+      setAuthError("请输入站长管理口令");
+      return;
+    }
+    const res = await fetch("/api/admin/session", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token: tok }),
+    });
+    if (!res.ok) {
+      setAuthError("管理口令不正确，请核对后重新输入");
+      return;
+    }
+    if (typeof window !== "undefined") {
+      window.localStorage.removeItem("airadar_admin_token");
+    }
+    await loadAll(tok, true);
+  }
+
+  async function handleLogout() {
+    await fetch("/api/admin/session", { method: "DELETE" }).catch(() => null);
+    if (typeof window !== "undefined") {
+      window.localStorage.removeItem("airadar_admin_token");
+    }
+    setAdminToken("");
+    setUnlocked(false);
+  }
+
+  async function handleBulkSourceAction(action: "disable_zero_offers" | "disable_failed" | "recollect_failed") {
+    if (action !== "recollect_failed" && !window.confirm("确认执行批量清理停用操作？停用后可随时在下方重新启用。")) return;
+    setBusy(true);
+    try {
+      const h: Record<string, string> = { "Content-Type": "application/json" };
+      if (adminToken.trim()) h["x-admin-token"] = adminToken.trim();
+      const res = await fetch("/api/sources/bulk", {
+        method: "POST",
+        headers: h,
+        body: JSON.stringify({ action }),
+      });
+      const d = await res.json();
+      if (!res.ok) throw new Error(d.error || "批量操作失败");
+      setMsg(`✅ ${d.message}`);
+      await loadAll(adminToken, true);
+    } catch (e) {
+      setMsg(`❌ ${e instanceof Error ? e.message : "操作失败"}`);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   function buildCustomConfigJson(): string | null {
     if (adapterType !== "custom_rule") return null;
@@ -809,38 +894,36 @@ export function AdminConsoleClient() {
 
   const pendingSubs = submissions.filter((s) => s.status === "pending");
 
-  // 未通过口令验证前：绝不渲染任何后台数据、模块按钮或店铺数量！只显示独立门禁锁屏
+  if (authChecking) {
+    return (
+      <div className="mx-auto max-w-md px-4 py-24 text-center text-sm text-slate-500">
+        正在校验站长安全会话...
+      </div>
+    );
+  }
+
   if (!unlocked) {
     return (
-      <div className="mx-auto max-w-md px-4 py-20">
-        <div className="rounded-3xl border border-slate-200 bg-white p-8 shadow-xl space-y-5">
+      <div className="mx-auto max-w-md px-4 py-16 sm:py-20">
+        <div className="rounded-3xl border border-slate-200 bg-white p-7 sm:p-8 shadow-xl space-y-5">
           <div className="space-y-1.5 text-center">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 border border-blue-200 text-blue-600">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-950 text-white shadow-sm">
               <KeyRound className="h-6 w-6" />
             </div>
-            <h1 className="text-xl font-extrabold text-slate-900">站长私有管理门禁</h1>
+            <h1 className="text-xl font-extrabold text-slate-950">查AI价 Pro · 站长运营控制台</h1>
             <p className="text-xs text-slate-500">
-              本页面与全部数据接口已开启双重口令鉴权，未授权无法读取任何配置。
+              验证通过后自动签发 7 天加密 HttpOnly 会话，电脑/手机端均无需反复贴口令。
             </p>
           </div>
 
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (typeof window !== "undefined") {
-                window.localStorage.setItem("airadar_admin_token", adminToken.trim());
-              }
-              loadAll(adminToken.trim());
-            }}
-            className="space-y-3 text-xs"
-          >
+          <form onSubmit={handleLoginSubmit} className="space-y-3 text-xs">
             <input
               type="password"
               autoFocus
               placeholder="请输入站长管理口令..."
               value={adminToken}
               onChange={(e) => setAdminToken(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-3 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
+              className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-3 text-sm text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
             />
             {authError && (
               <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 font-semibold text-rose-700">
@@ -849,9 +932,9 @@ export function AdminConsoleClient() {
             )}
             <button
               type="submit"
-              className="w-full rounded-xl bg-blue-600 py-3 text-sm font-bold text-white hover:bg-blue-700 transition shadow-2xs"
+              className="w-full rounded-xl bg-slate-950 py-3 text-sm font-bold text-white hover:bg-blue-700 transition shadow-2xs"
             >
-              验证口令并进入后台 →
+              安全登录运营后台（7天免重输） →
             </button>
           </form>
         </div>
@@ -859,398 +942,254 @@ export function AdminConsoleClient() {
     );
   }
 
+  const failedSourcesCount = sources.filter((x) => x.enabled && x.lastStatus === "error").length;
+  const zeroOfferCount = sources.filter((x) => x.enabled && x._count.offers === 0).length;
+
+  const SIDEBAR_ITEMS: Array<{
+    key: typeof activeTab;
+    label: string;
+    badge?: string;
+    highlight?: boolean;
+    icon: React.ReactNode;
+  }> = [
+    { key: "overview", label: "经营转化总览", icon: <BarChart3 className="h-4 w-4" /> },
+    {
+      key: "submissions",
+      label: "收录展位 & 审核",
+      badge: pendingSubs.length > 0 ? `${pendingSubs.length} 待审` : `${submissions.length}`,
+      highlight: pendingSubs.length > 0,
+      icon: <Award className="h-4 w-4" />,
+    },
+    { key: "articles", label: "AI 资讯文章", icon: <FileText className="h-4 w-4" /> },
+    {
+      key: "scrapers",
+      label: "店铺健康 & 采集",
+      badge: failedSourcesCount > 0 ? `${failedSourcesCount} 报错` : `${sources.length}`,
+      icon: <RefreshCw className="h-4 w-4" />,
+    },
+    { key: "relays", label: "API 中转测速", badge: `${relays.length}`, icon: <Cpu className="h-4 w-4" /> },
+    { key: "skus", label: "20 大标准 SKU", badge: `${products.length}`, icon: <Layers className="h-4 w-4" /> },
+    { key: "paofu", label: "跑付收量看板", badge: `${paofuBoards.length}`, icon: <Coins className="h-4 w-4" /> },
+    { key: "rss", label: "RSS 资讯源", badge: `${rssFeeds.length}`, icon: <Rss className="h-4 w-4" /> },
+    { key: "contacts", label: "站点设置 & 密钥", icon: <MessageSquare className="h-4 w-4" /> },
+    { key: "seo", label: "SEO 收录推送", icon: <Rocket className="h-4 w-4" /> },
+  ];
+
+  const selectTab = (k: typeof activeTab) => {
+    setActiveTab(k);
+    setMobileNavOpen(false);
+    if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 space-y-6">
-      {/* 顶部明亮控制头 */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
-        <div>
-          <h1 className="text-xl font-extrabold text-slate-900">
-            站长可视化配置后台（免改代码配置抓取源 · 改联系方式 · 管跑付台）
-          </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            后台定时自动抓取状态：
-            <strong className="text-emerald-600 ml-1">
-              {autoCollectEnabled
-                ? `运行中（每 ${autoCollectMinutes} 分钟自动巡检一次）`
-                : "已暂停"}
-            </strong>
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span
-            className={`rounded-full px-2.5 py-1 font-bold ${
-              unlocked
-                ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                : "bg-amber-50 text-amber-700 border border-amber-200"
-            }`}
-          >
-            {unlocked ? "🔓 已解锁后台权限" : "🔒 未解锁（输口令点右侧按钮）"}
-          </span>
-          <KeyRound className="h-4 w-4 text-slate-400" />
-          <input
-            type="password"
-            placeholder="输入后台管理口令"
-            value={adminToken}
-            onChange={(e) => {
-              setAdminToken(e.target.value);
-              if (typeof window !== "undefined") {
-                window.localStorage.setItem("airadar_admin_token", e.target.value);
-              }
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") loadAll(adminToken);
-            }}
-            onBlur={() => loadAll(adminToken)}
-            className="w-40 rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-slate-900"
-          />
-          <button
-            type="button"
-            onClick={() => {
-              setUnlocked(false);
-              setAdminToken("");
-              if (typeof window !== "undefined") {
-                window.localStorage.removeItem("airadar_admin_token");
-              }
-            }}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-bold text-slate-700 hover:bg-slate-100 transition"
-          >
-            退出锁定
-          </button>
-        </div>
-      </div>
-
-      {pendingSubs.length > 0 && activeTab !== "submissions" && (
-        <div className="flex items-center justify-between rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs">
-          <span className="font-extrabold text-amber-900">
-            🔔 当前有 {pendingSubs.length} 条商家入驻 / 申请收录待你审核！
-          </span>
-          <button
-            type="button"
-            onClick={() => setActiveTab("submissions")}
-            className="rounded-lg bg-amber-600 px-3 py-1.5 font-bold text-white hover:bg-amber-700"
-          >
-            立即去审核 →
-          </button>
-        </div>
-      )}
-
-      {/* 8 大清晰配置模块切换（第一项就是申请收录审核） */}
-      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3 text-xs font-bold">
-        <button
-          type="button"
-          onClick={() => setActiveTab("submissions")}
-          className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 transition ${
-            activeTab === "submissions"
-              ? "bg-blue-600 text-white shadow-xs"
-              : pendingSubs.length > 0
-                ? "border-2 border-amber-400 bg-amber-50 text-amber-900 hover:bg-amber-100"
-                : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-          }`}
-        >
-          📥 申请收录审核 (待审 {pendingSubs.length} / 共 {submissions.length})
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab("scrapers")}
-          className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 transition ${
-            activeTab === "scrapers"
-              ? "bg-blue-600 text-white shadow-xs"
-              : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-          }`}
-        >
-          <RefreshCw className="h-3.5 w-3.5" />
-          1. 发卡网抓取源配置 ({sources.length})
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab("relays")}
-          className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 transition ${
-            activeTab === "relays"
-              ? "bg-blue-600 text-white shadow-xs"
-              : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-          }`}
-        >
-          <Cpu className="h-3.5 w-3.5" />
-          2. API 中转站管理 ({relays.length})
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab("contacts")}
-          className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 transition ${
-            activeTab === "contacts"
-              ? "bg-blue-600 text-white shadow-xs"
-              : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-          }`}
-        >
-          <MessageSquare className="h-3.5 w-3.5" />
-          3. 联系方式修改 & 插件密钥
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab("rss")}
-          className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 transition ${
-            activeTab === "rss"
-              ? "bg-blue-600 text-white shadow-xs"
-              : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-          }`}
-        >
-          <Rss className="h-3.5 w-3.5" />
-          4. AI 资讯 RSS 源 ({rssFeeds.length})
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab("skus")}
-          className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 transition ${
-            activeTab === "skus"
-              ? "bg-blue-600 text-white shadow-xs"
-              : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-          }`}
-        >
-          <Layers className="h-3.5 w-3.5" />
-          5. 标准商品 SKU ({products.length})
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab("paofu")}
-          className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 transition ${
-            activeTab === "paofu"
-              ? "bg-blue-600 text-white shadow-xs"
-              : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-          }`}
-        >
-          <Coins className="h-3.5 w-3.5" />
-          6. 跑付号台管理 ({paofuBoards.length})
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab("seo")}
-          className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 transition ${
-            activeTab === "seo"
-              ? "bg-emerald-600 text-white shadow-xs"
-              : "border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-          }`}
-        >
-          🚀 7. SEO 搜索排名推送
-        </button>
-      </div>
-
-      {msg && (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-800">
-          {msg}
-        </div>
-      )}
-
-      {/* ==================== TAB 0: 申请收录审核专区（独立第一屏） ==================== */}
-      {activeTab === "submissions" && (
-        <div className="space-y-6">
-          {!unlocked && (
-            <div className="rounded-2xl border border-amber-300 bg-amber-50 p-5 text-xs text-amber-900 font-semibold">
-              ⚠️ 请先在页面右上角输入后台管理口令，然后点击【确认解锁】即可查看全部申请收录记录！
+    <div className="mx-auto max-w-[1380px] px-3 sm:px-5 py-5 sm:py-6">
+      <div className="flex flex-col lg:flex-row gap-5 items-start">
+        {/* Desktop Left Fixed Sidebar */}
+        <aside className="hidden lg:flex w-60 shrink-0 flex-col rounded-3xl border border-slate-200 bg-white p-3.5 shadow-2xs sticky top-[82px] space-y-3">
+          <div className="px-2.5 pt-1 pb-2 border-b border-slate-100">
+            <div className="text-sm font-extrabold text-slate-950">查AI价 Pro 控制台</div>
+            <div className="mt-0.5 text-[11px] text-emerald-600 font-semibold">
+              ● {autoCollectEnabled ? `每 ${autoCollectMinutes} 分钟自动巡检` : "自动巡检已暂停"}
             </div>
-          )}
+          </div>
 
-          <section className="rounded-3xl border border-slate-200 bg-white p-6 space-y-4 shadow-2xs">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="text-base font-extrabold text-slate-900">
-                  待审核的入驻申请 ({pendingSubs.length})
-                </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  别人从网站前台【申请收录】页面（/submit）提交的发卡网、API 中转站或跑付号台都会实时汇总到这里。点「批准上线」即可一键入库！
-                </p>
+          <nav className="space-y-1 text-xs font-bold">
+            {SIDEBAR_ITEMS.map((item) => {
+              const active = activeTab === item.key;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => selectTab(item.key)}
+                  className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 transition ${
+                    active
+                      ? "bg-slate-950 text-white shadow-xs"
+                      : item.highlight
+                        ? "bg-amber-50 text-amber-900 border border-amber-300 hover:bg-amber-100"
+                        : "text-slate-600 hover:bg-slate-100 hover:text-slate-950"
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-2">
+                    {item.icon}
+                    {item.label}
+                  </span>
+                  {item.badge && (
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 text-[10px] tnum ${
+                        active
+                          ? "bg-white/20 text-white"
+                          : item.highlight
+                            ? "bg-amber-500 text-white"
+                            : "bg-slate-100 text-slate-500"
+                      }`}
+                    >
+                      {item.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+
+          <div className="pt-2 border-t border-slate-100">
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 py-2 text-xs font-bold text-slate-600 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 transition"
+            >
+              <LogOut className="h-3.5 w-3.5" /> 退出安全登录
+            </button>
+          </div>
+        </aside>
+
+        {/* Mobile Top Control Bar + Slide-over Drawer */}
+        <div className="lg:hidden w-full flex items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-2xs">
+          <button
+            type="button"
+            onClick={() => setMobileNavOpen(true)}
+            className="inline-flex items-center gap-2 text-xs font-extrabold text-slate-900"
+          >
+            <Menu className="h-4 w-4 text-blue-600" />
+            {SIDEBAR_ITEMS.find((x) => x.key === activeTab)?.label || "运营控制台"}
+            {pendingSubs.length > 0 && (
+              <span className="rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] text-white">
+                {pendingSubs.length} 待审
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-bold text-slate-600"
+          >
+            退出
+          </button>
+        </div>
+
+        {mobileNavOpen && (
+          <div
+            className="lg:hidden fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs"
+            onClick={() => setMobileNavOpen(false)}
+          >
+            <div
+              className="w-72 max-w-[85vw] h-full bg-white p-4 shadow-2xl flex flex-col justify-between overflow-y-auto"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="space-y-3">
+                <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                  <strong className="text-sm text-slate-950">查AI价 Pro 控制台</strong>
+                  <button
+                    type="button"
+                    onClick={() => setMobileNavOpen(false)}
+                    className="rounded-lg p-1 text-slate-500 hover:bg-slate-100"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+                <nav className="space-y-1 text-xs font-bold">
+                  {SIDEBAR_ITEMS.map((item) => (
+                    <button
+                      key={item.key}
+                      type="button"
+                      onClick={() => selectTab(item.key)}
+                      className={`w-full flex items-center justify-between rounded-xl px-3 py-2.5 ${
+                        activeTab === item.key ? "bg-slate-950 text-white" : "text-slate-700 hover:bg-slate-100"
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        {item.icon}
+                        {item.label}
+                      </span>
+                      {item.badge && <span className="text-[10px] opacity-80">{item.badge}</span>}
+                    </button>
+                  ))}
+                </nav>
               </div>
               <button
                 type="button"
-                onClick={() => loadAll(adminToken)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100"
+                onClick={handleLogout}
+                className="mt-4 w-full rounded-xl border border-slate-200 py-2 text-xs font-bold text-rose-600"
               >
-                <RefreshCw className="h-3.5 w-3.5" /> 刷新最新申请
+                退出安全登录
               </button>
             </div>
+          </div>
+        )}
 
-            {pendingSubs.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-8 text-center text-xs text-slate-500">
-                当前暂无待审核的新申请（之前收到的申请已在下方历史记录表中）。
-              </div>
-            ) : (
-              <div className="grid gap-3 sm:grid-cols-2">
-                {pendingSubs.map((sub) => (
-                  <div
-                    key={sub.id}
-                    className="rounded-2xl border-2 border-amber-300 bg-amber-50/50 p-4 text-xs space-y-2"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="font-extrabold text-slate-900 text-sm">{sub.shopName}</span>
-                      <span className="rounded-full bg-white border border-amber-300 px-2.5 py-0.5 font-bold text-amber-800">
-                        {sub.subType === "paofu"
-                          ? "跑付号台"
-                          : sub.subType === "relay"
-                            ? "API 中转站"
-                            : `发卡网 (${sub.templateType})`}
-                      </span>
-                    </div>
-                    {sub.shopUrl && (
-                      <div className="text-blue-600 font-medium break-all">
-                        网址：
-                        <a
-                          href={sub.shopUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="hover:underline"
-                        >
-                          {sub.shopUrl}
-                        </a>
-                      </div>
-                    )}
-                    <div className="font-bold text-slate-800 select-all">
-                      对方联系方式：{sub.contact}
-                    </div>
-                    {sub.note && <div className="text-slate-600">补充说明：{sub.note}</div>}
-                    <div className="flex gap-2 pt-2">
-                      <button
-                        type="button"
-                        onClick={() => handleReviewSubmission(sub.id, "approve")}
-                        className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3.5 py-2 font-bold text-white hover:bg-emerald-700"
-                      >
-                        <Check className="h-3.5 w-3.5" /> 批准上线
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleReviewSubmission(sub.id, "reject")}
-                        className="inline-flex items-center gap-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2 font-semibold text-slate-700 hover:text-rose-600"
-                      >
-                        <X className="h-3.5 w-3.5" /> 驳回
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-
-          {/* 历史全部申请记录（保留商家联系方式，方便你主动加他们谈广告位/AFF返佣） */}
-          <section className="space-y-3">
-            <h3 className="text-sm font-extrabold text-slate-900">
-              全部历史申请记录 ({submissions.length}) —— 保留所有申请商家的微信/TG，方便你谈广告位与返佣
-            </h3>
-            <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-2xs">
-              <table className="w-full text-left text-xs">
-                <thead className="border-b border-slate-200 bg-slate-50 font-semibold text-slate-600">
-                  <tr>
-                    <th className="px-4 py-3">提交时间</th>
-                    <th className="px-4 py-3">类型</th>
-                    <th className="px-4 py-3">店铺 / 平台名称 & 网址</th>
-                    <th className="px-4 py-3">对方联系方式</th>
-                    <th className="px-4 py-3">备注说明</th>
-                    <th className="px-4 py-3">状态</th>
-                    <th className="px-4 py-3 text-right">操作</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {submissions.length === 0 ? (
-                    <tr>
-                      <td colSpan={7} className="px-4 py-8 text-center text-slate-400">
-                        {unlocked ? "暂无申请记录" : "解锁后台口令后显示全部申请记录"}
-                      </td>
-                    </tr>
-                  ) : (
-                    submissions.map((sub) => (
-                      <tr key={sub.id} className="hover:bg-slate-50/70">
-                        <td className="px-4 py-3 text-slate-500 whitespace-nowrap">
-                          {sub.createdAt
-                            ? new Date(sub.createdAt).toLocaleString("zh-CN", { hour12: false })
-                            : "-"}
-                        </td>
-                        <td className="px-4 py-3 whitespace-nowrap">
-                          <span className="rounded bg-slate-100 px-2 py-0.5 font-semibold text-slate-700">
-                            {sub.subType === "paofu"
-                              ? "跑付号台"
-                              : sub.subType === "relay"
-                                ? "API中转"
-                                : "发卡网"}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3">
-                          <div className="font-bold text-slate-900">{sub.shopName}</div>
-                          {sub.shopUrl && (
-                            <a
-                              href={sub.shopUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-[11px] text-blue-600 hover:underline break-all"
-                            >
-                              {sub.shopUrl}
-                            </a>
-                          )}
-                        </td>
-                        <td className="px-4 py-3 font-bold text-blue-700 select-all">
-                          {sub.contact}
-                        </td>
-                        <td className="px-4 py-3 max-w-xs text-slate-600">
-                          {sub.note || "-"}
-                        </td>
-                        <td className="px-4 py-3 whitespace-nowrap">
-                          {sub.status === "approved" ? (
-                            <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 font-bold text-emerald-700">
-                              ✓ 已通过
-                            </span>
-                          ) : sub.status === "rejected" ? (
-                            <span className="rounded-full bg-rose-50 border border-rose-200 px-2.5 py-0.5 font-bold text-rose-700">
-                              已驳回
-                            </span>
-                          ) : (
-                            <span className="rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 font-bold text-amber-700">
-                              ● 待审核
-                            </span>
-                          )}
-                        </td>
-                        <td className="px-4 py-3 text-right whitespace-nowrap space-x-2">
-                          {sub.status === "pending" && (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => handleReviewSubmission(sub.id, "approve")}
-                                className="font-bold text-emerald-600 hover:underline"
-                              >
-                                批准
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleReviewSubmission(sub.id, "reject")}
-                                className="font-semibold text-amber-600 hover:underline"
-                              >
-                                驳回
-                              </button>
-                            </>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteSubmission(sub.id)}
-                            className="text-rose-500 hover:underline"
-                          >
-                            删除
-                          </button>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
+        {/* Main Workspace Content */}
+        <div className="flex-1 min-w-0 w-full space-y-5">
+          {msg && (
+            <div className="flex items-center justify-between gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-bold text-emerald-800">
+              <span>{msg}</span>
+              <button type="button" onClick={() => setMsg("")} className="text-emerald-600 hover:text-emerald-900">
+                <X className="h-3.5 w-3.5" />
+              </button>
             </div>
-          </section>
-        </div>
-      )}
+          )}
+
+          {/* NEW TAB: Business Overview Dashboard */}
+          {activeTab === "overview" && (
+            <AdminOverviewPanel adminToken={adminToken} onNavigate={selectTab} />
+          )}
+
+          {/* UPGRADED TAB: Official Showcase & Submissions Manager */}
+          {activeTab === "submissions" && (
+            <AdminShowcasePanel
+              adminToken={adminToken}
+              submissions={submissions}
+              onReload={() => loadAll(adminToken, true)}
+              onFlash={setMsg}
+            />
+          )}
+
+          {/* NEW TAB: AI Guides & SEO Articles CMS */}
+          {activeTab === "articles" && (
+            <AdminArticlesPanel
+              adminToken={adminToken}
+              products={products.map((p) => ({ id: p.id, slug: p.slug, name: p.name }))}
+              onFlash={setMsg}
+            />
+          )}
 
       {/* ==================== TAB 1: 发卡网抓取源可视化配置 ==================== */}
       {activeTab === "scrapers" && (
         <div className="space-y-6">
+          <section className="rounded-2xl border border-slate-200 bg-white p-4 flex flex-wrap items-center justify-between gap-3 text-xs shadow-2xs">
+            <div className="flex flex-wrap items-center gap-3">
+              <strong className="text-slate-900">🧹 店铺健康一键巡检</strong>
+              <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 font-bold text-emerald-700 tnum">
+                启用中 {sources.filter((x) => x.enabled).length} 家
+              </span>
+              <span className="rounded-full bg-rose-50 border border-rose-200 px-2.5 py-0.5 font-bold text-rose-700 tnum">
+                采集报错 {failedSourcesCount} 家
+              </span>
+              <span className="rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 font-bold text-amber-800 tnum">
+                0 报价死店 {zeroOfferCount} 家
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 font-bold">
+              {failedSourcesCount > 0 && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => handleBulkSourceAction("recollect_failed")}
+                  className="rounded-xl border border-blue-200 bg-blue-50 px-3 py-1.5 text-blue-700 hover:bg-blue-100"
+                >
+                  重采报错店 ({failedSourcesCount})
+                </button>
+              )}
+              {zeroOfferCount > 0 && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => handleBulkSourceAction("disable_zero_offers")}
+                  className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-rose-700 hover:bg-rose-100"
+                >
+                  一键停用 0 报价死店 ({zeroOfferCount})
+                </button>
+              )}
+            </div>
+          </section>
           <section className="rounded-3xl border border-slate-200 bg-white p-6 space-y-5 shadow-2xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -2755,6 +2694,8 @@ export function AdminConsoleClient() {
           </section>
         </div>
       )}
+        </div>
+      </div>
     </div>
   );
 }

@@ -10,12 +10,16 @@ export interface ApprovedShowcaseItem {
   templateType: string;
   platformBadge: string;
   isEscrow: boolean;
+  isPinned: boolean;
+  sortOrder: number;
+  expiresAt: string | null;
   contact: string;
   note: string;
   createdDate: string;
   matchedOfferCount: number | null;
   matchedRelayLatencyMs: number | null;
   matchedRelayId: string | null;
+  clickCount30d: number;
 }
 
 export function normalizeUrlKey(raw: string): string {
@@ -41,11 +45,12 @@ export async function getApprovedUrlKeys(): Promise<Set<string>> {
 }
 
 export async function getOfficialShowcaseList(): Promise<ApprovedShowcaseItem[]> {
-  return cachedQuery("approved:showcase:v1", 90_000, async () => {
-    const [subs, sources, relays] = await Promise.all([
+  return cachedQuery("approved:showcase:v2", 90_000, async () => {
+    const since30d = new Date(Date.now() - 30 * 86400_000);
+    const [subs, sources, relays, clickGroups] = await Promise.all([
       prisma.submission.findMany({
         where: { status: "approved" },
-        orderBy: { createdAt: "desc" },
+        orderBy: [{ isPinned: "desc" }, { sortOrder: "desc" }, { createdAt: "desc" }],
       }),
       prisma.source.findMany({
         where: { enabled: true },
@@ -60,7 +65,19 @@ export async function getOfficialShowcaseList(): Promise<ApprovedShowcaseItem[]>
         where: { enabled: true },
         select: { id: true, baseUrl: true, latencyMs: true, onlineStatus: true },
       }),
+      prisma.outboundClick
+        .groupBy({
+          by: ["targetId"],
+          where: { kind: "official_shop", createdAt: { gte: since30d } },
+          _count: { id: true },
+        })
+        .catch(() => []),
     ]);
+
+    const clicksById = new Map<string, number>();
+    for (const cg of clickGroups) {
+      clicksById.set(cg.targetId, cg._count.id);
+    }
 
     const sourceByKey = new Map<string, number>();
     for (const src of sources) {
@@ -76,7 +93,6 @@ export async function getOfficialShowcaseList(): Promise<ApprovedShowcaseItem[]>
       if (k) relayByKey.set(k, { id: r.id, latencyMs: r.latencyMs });
     }
 
-    // Deduplicate identical submitted URLs while keeping the newest / richest note
     const seen = new Set<string>();
     const items: ApprovedShowcaseItem[] = [];
     for (const sub of subs) {
@@ -102,12 +118,16 @@ export async function getOfficialShowcaseList(): Promise<ApprovedShowcaseItem[]>
         templateType: sub.templateType,
         platformBadge: badge,
         isEscrow: sub.subType === "shop" ? meta.isEscrow : true,
+        isPinned: Boolean(sub.isPinned),
+        sortOrder: sub.sortOrder || 0,
+        expiresAt: sub.expiresAt ? new Date(sub.expiresAt).toISOString().slice(0, 10) : null,
         contact: (sub.contact || "").slice(0, 60),
         note: (sub.note || "已通过查AI价站长人工核验收录，点击直达渠道核验实时货源与价格。").slice(0, 140),
         createdDate: new Date(sub.createdAt).toISOString().slice(0, 10),
         matchedOfferCount: offerCnt,
         matchedRelayLatencyMs: relayHit ? relayHit.latencyMs : null,
         matchedRelayId: relayHit ? relayHit.id : null,
+        clickCount30d: clicksById.get(sub.id) ?? 0,
       });
     }
 

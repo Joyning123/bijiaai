@@ -1,11 +1,10 @@
+import { isAdminRequest } from "@/lib/admin-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { probeSingleRelay } from "@/lib/collectors/relay-prober";
 
 function checkAdmin(req: NextRequest): boolean {
-  const token = req.headers.get("x-admin-token") || "";
-  const expected = process.env.ADMIN_TOKEN || "admin888";
-  return token === expected;
+  return isAdminRequest(req);
 }
 
 export async function GET(req: NextRequest) {

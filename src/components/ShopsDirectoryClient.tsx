@@ -285,7 +285,7 @@ export function ShopsDirectoryClient({
               const targetHref =
                 item.subType === "relay" && item.matchedRelayId
                   ? `/go/relay/${item.matchedRelayId}?from=shops_featured`
-                  : item.shopUrl;
+                  : `/go/shop/${item.id}?from=shops_featured`;
               return (
                 <div
                   key={item.id}
