@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, Cpu, ExternalLink, Globe, Zap } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { cachedQuery } from "@/lib/cache";
+import { getApprovedUrlKeys, normalizeUrlKey } from "@/lib/approved-directory";
 import {
   buildProductJsonLd,
   classifyShopPlatform,
@@ -19,7 +20,7 @@ import {
 
 export const dynamic = "force-dynamic";
 
-function serializeOffers(list: OfferWithSource[]): SerializedOfferItem[] {
+function serializeOffers(list: OfferWithSource[], approvedKeys?: Set<string>): SerializedOfferItem[] {
   return list.map((o) => {
     const meta = classifyShopPlatform(o.source);
     return {
@@ -36,6 +37,11 @@ function serializeOffers(list: OfferWithSource[]): SerializedOfferItem[] {
       updatedAt: o.updatedAt.toISOString(),
       platformGroup: meta.group,
       isEscrow: meta.isEscrow,
+      isOfficialListed: Boolean(
+        approvedKeys &&
+          (approvedKeys.has(normalizeUrlKey(o.source.scrapeUrl)) ||
+            approvedKeys.has(normalizeUrlKey(o.source.baseUrl)))
+      ),
       platformBadge: meta.badge,
       source: {
         id: o.source.id,
@@ -123,9 +129,10 @@ export default async function ProductDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const [product, featuredRelay] = await Promise.all([
+  const [product, featuredRelay, approvedKeys] = await Promise.all([
     getProductWithDetails(slug),
     getFeaturedRelay(),
+    getApprovedUrlKeys(),
   ]);
 
   if (!product) {
@@ -136,9 +143,9 @@ export default async function ProductDetailPage({
   const escrowSorted = stats.validInStock.filter((o) => classifyShopPlatform(o.source).isEscrow);
   const standaloneSorted = stats.validInStock.filter((o) => !classifyShopPlatform(o.source).isEscrow);
   const cappedValid = [...escrowSorted.slice(0, 120), ...standaloneSorted.slice(0, 30)];
-  const serializedValid = serializeOffers(cappedValid);
-  const serializedOut = serializeOffers(stats.outOfStock.slice(0, 30));
-  const serializedBait = serializeOffers(stats.baitOffers.slice(0, 30));
+  const serializedValid = serializeOffers(cappedValid, approvedKeys);
+  const serializedOut = serializeOffers(stats.outOfStock.slice(0, 30), approvedKeys);
+  const serializedBait = serializeOffers(stats.baitOffers.slice(0, 30), approvedKeys);
 
   const escrowValid = serializedValid.filter((o) => o.isEscrow);
   const standaloneCount = serializedValid.length - escrowValid.length;

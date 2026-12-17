@@ -16,6 +16,7 @@ export interface SearchIndexItem {
 
 const NAV_LINKS = [
   { href: "/", label: "订阅行情", tag: "", match: (p: string) => p === "/" || p.startsWith("/products") },
+  { href: "/shops", label: "收录专区", tag: "认证", match: (p: string) => p.startsWith("/shops") },
   { href: "/vcards", label: "虚拟卡自充", tag: "防封", match: (p: string) => p.startsWith("/vcards") },
   { href: "/relays", label: "API 中转", tag: "0.15x", match: (p: string) => p.startsWith("/relays") },
   { href: "/calculator", label: "省钱计算器", tag: "", match: (p: string) => p.startsWith("/calculator") },
@@ -63,7 +64,7 @@ export function SiteHeaderClient({
   return (
     <>
       <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/92 backdrop-blur-md">
-        <div className="mx-auto flex h-[54px] lg:h-[62px] max-w-[1280px] items-center justify-between gap-2.5 px-3 sm:px-5">
+        <div className="mx-auto flex h-[54px] lg:h-[62px] max-w-[1280px] items-center justify-between gap-2 px-3 sm:px-5">
           {/* Brand Lockup */}
           <Link href="/" className="flex shrink-0 items-center gap-2.5 group">
             <div className="flex h-8 w-8 lg:h-[34px] lg:w-[34px] items-center justify-center rounded-[10px] bg-gradient-to-br from-blue-700 to-sky-600 text-white shadow-sm">
@@ -98,7 +99,7 @@ export function SiteHeaderClient({
                 <Link
                   key={link.href}
                   href={link.href}
-                  className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[13px] font-semibold transition ${
+                  className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-[12.5px] font-semibold transition ${
                     active
                       ? "bg-slate-950 text-white"
                       : "text-slate-600 hover:bg-slate-100 hover:text-slate-950"
@@ -127,11 +128,11 @@ export function SiteHeaderClient({
               type="button"
               onClick={() => setSearchOpen(true)}
               title="快捷搜索 (Ctrl+K)"
-              className="hidden lg:inline-flex w-[166px] shrink-0 items-center justify-between gap-2 whitespace-nowrap rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-500 hover:border-slate-300 hover:text-slate-900 transition"
+              className="hidden lg:inline-flex w-[138px] shrink-0 items-center justify-between gap-2 whitespace-nowrap rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-500 hover:border-slate-300 hover:text-slate-900 transition"
             >
               <span className="inline-flex items-center gap-1.5">
                 <Search className="h-3.5 w-3.5" />
-                搜模型 / 资讯...
+                全站搜索...
               </span>
               <span className="rounded border border-slate-300 bg-white px-1 py-0.5 font-mono text-[10px] text-slate-600">
                 Ctrl K

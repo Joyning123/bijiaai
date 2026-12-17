@@ -31,6 +31,7 @@ export interface SerializedOfferItem {
   updatedAt: string;
   platformGroup: ShopGroupType;
   isEscrow: boolean;
+  isOfficialListed?: boolean;
   platformBadge: string;
   source: {
     id: string;
@@ -136,6 +137,11 @@ export function ProductOffersClient({
                 <div className="flex items-start justify-between gap-2 min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                     {renderPlatformPill(offer)}
+                      {offer.isOfficialListed && (
+                        <span className="inline-flex items-center gap-0.5 rounded-md bg-amber-500 px-1.5 py-0.5 text-[10px] font-extrabold text-white">
+                          🏅 官方收录
+                        </span>
+                      )}
                     <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
                       <CheckCircle2 className="h-3 w-3" />
                       {offer.stockCount !== null ? `库存 ${offer.stockCount}` : offer.deliveryType}
@@ -245,7 +251,12 @@ export function ProductOffersClient({
                 return (
                   <tr key={offer.id} className="hover:bg-slate-50/80 transition">
                     <td className="px-4 py-4 whitespace-nowrap align-top space-y-1.5">
-                      <div>{renderPlatformPill(offer)}</div>
+                      <div>{renderPlatformPill(offer)}
+                      {offer.isOfficialListed && (
+                        <span className="inline-flex items-center gap-0.5 rounded-md bg-amber-500 px-1.5 py-0.5 text-[10px] font-extrabold text-white">
+                          🏅 官方收录
+                        </span>
+                      )}</div>
                       <div>
                         <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
                           <CheckCircle2 className="h-3.5 w-3.5" />

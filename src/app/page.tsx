@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { cachedQuery } from "@/lib/cache";
 import { classifyShopPlatform, isMicroPriceSku, rankProductOffers } from "@/lib/pricing";
+import { getOfficialShowcaseList } from "@/lib/approved-directory";
 import {
   MarketTerminalClient,
   type DirectoryShopItem,
@@ -207,6 +208,9 @@ async function getHomeTerminalData() {
 }
 
 export default async function HomePage() {
-  const data = await getHomeTerminalData();
-  return <MarketTerminalClient {...data} />;
+  const [data, officialShowcase] = await Promise.all([
+    getHomeTerminalData(),
+    getOfficialShowcaseList(),
+  ]);
+  return <MarketTerminalClient {...data} officialShowcase={officialShowcase} />;
 }

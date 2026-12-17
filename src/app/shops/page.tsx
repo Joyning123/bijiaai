@@ -3,6 +3,11 @@ import { prisma } from "@/lib/prisma";
 import { cachedQuery } from "@/lib/cache";
 import { classifyShopPlatform } from "@/lib/pricing";
 import {
+  getApprovedUrlKeys,
+  getOfficialShowcaseList,
+  normalizeUrlKey,
+} from "@/lib/approved-directory";
+import {
   ShopsDirectoryClient,
   type PublicDirectoryPaofu,
   type PublicDirectoryRelay,
@@ -11,9 +16,9 @@ import {
 } from "@/components/ShopsDirectoryClient";
 
 export const metadata: Metadata = {
-  title: "全网已收录 AI 担保卡网目录与商家投稿审核公示 (238+ 家)",
+  title: "官方认证收录专区 & 全网 AI 担保卡网/中转目录",
   description:
-    "查AI价官方公开渠道名录：完整展示 238+ 家 16688 与链动系担保店铺、16+ 家实时探活 API 中转站、跑付收量号台与最新社区投稿审核进度。",
+    "查AI价官方认证收录专区：集中展示经站长核验入驻的优质 AI 发卡店与 API 中转站独立展位，并与 241+ 爬虫巡检担保店铺分区清晰呈现。",
   alternates: { canonical: "/shops" },
 };
 
@@ -40,99 +45,109 @@ function safeDomain(url: string): string {
 export default async function ShopsDirectoryPage() {
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://chaaijia.com").replace(/\/$/, "");
 
-  const data = await cachedQuery("directory:shops:v1", 90_000, async () => {
-    const [sources, relays, paofuBoards, submissions] = await Promise.all([
-      prisma.source.findMany({
-        where: { enabled: true },
-        select: {
-          id: true,
-          name: true,
-          baseUrl: true,
-          scrapeUrl: true,
-          lastStatus: true,
-          firstSeenAt: true,
-          _count: { select: { offers: true } },
-        },
-      }),
-      prisma.apiRelay.findMany({
-        where: { enabled: true },
-        orderBy: [{ isFeatured: "desc" }, { rechargeRateCny: "asc" }],
-      }),
-      prisma.paofuBoard.findMany({
-        orderBy: [{ sortOrder: "asc" }, { unitPriceCny: "desc" }],
-      }),
-      prisma.submission.findMany({
-        orderBy: { createdAt: "desc" },
-        take: 40,
-      }),
-    ]);
+  const [officialShowcase, approvedKeys, data] = await Promise.all([
+    getOfficialShowcaseList(),
+    getApprovedUrlKeys(),
+    cachedQuery("directory:shops:v2", 90_000, async () => {
+      const [sources, relays, paofuBoards, submissions] = await Promise.all([
+        prisma.source.findMany({
+          where: { enabled: true },
+          select: {
+            id: true,
+            name: true,
+            baseUrl: true,
+            scrapeUrl: true,
+            lastStatus: true,
+            firstSeenAt: true,
+            _count: { select: { offers: true } },
+          },
+        }),
+        prisma.apiRelay.findMany({
+          where: { enabled: true },
+          orderBy: [{ isFeatured: "desc" }, { rechargeRateCny: "asc" }],
+        }),
+        prisma.paofuBoard.findMany({
+          orderBy: [{ sortOrder: "asc" }, { unitPriceCny: "desc" }],
+        }),
+        prisma.submission.findMany({
+          orderBy: { createdAt: "desc" },
+          take: 40,
+        }),
+      ]);
+      return { sources, relays, paofuBoards, submissions };
+    }),
+  ]);
 
-    const nowMs = Date.now();
-    const shops: PublicDirectoryShop[] = sources
-      .map((s) => {
-        const meta = classifyShopPlatform(s);
-        return {
-          id: s.id,
-          name: s.name,
-          baseUrl: s.baseUrl,
-          group: meta.group,
-          isEscrow: meta.isEscrow,
-          label: meta.shortLabel,
-          offerCount: s._count.offers,
-          lastStatus: s.lastStatus,
-          firstSeenDays: Math.max(1, Math.floor((nowMs - new Date(s.firstSeenAt).getTime()) / 86400000)),
-        };
-      })
-      .sort((a, b) => b.offerCount - a.offerCount);
+  const nowMs = Date.now();
+  const shops: PublicDirectoryShop[] = data.sources
+    .map((s) => {
+      const meta = classifyShopPlatform(s);
+      const isOfficialListed =
+        approvedKeys.has(normalizeUrlKey(s.scrapeUrl)) || approvedKeys.has(normalizeUrlKey(s.baseUrl));
+      return {
+        id: s.id,
+        name: s.name,
+        baseUrl: s.baseUrl,
+        group: meta.group,
+        isEscrow: meta.isEscrow,
+        isOfficialListed,
+        label: meta.shortLabel,
+        offerCount: s._count.offers,
+        lastStatus: s.lastStatus,
+        firstSeenDays: Math.max(1, Math.floor((nowMs - new Date(s.firstSeenAt).getTime()) / 86400000)),
+      };
+    })
+    .sort((a, b) => {
+      if (a.isOfficialListed !== b.isOfficialListed) return a.isOfficialListed ? -1 : 1;
+      return b.offerCount - a.offerCount;
+    });
 
-    const relayItems: PublicDirectoryRelay[] = relays.map((r) => ({
-      id: r.id,
-      name: r.name,
-      baseUrl: r.baseUrl,
-      gptEff: r.rechargeRateCny * r.gptRatio,
-      claudeEff: r.rechargeRateCny * r.claudeRatio,
-      uptimePct: r.uptimePct,
-      latencyMs: r.latencyMs,
-      isFeatured: r.isFeatured,
-    }));
+  const relayItems: PublicDirectoryRelay[] = data.relays.map((r) => ({
+    id: r.id,
+    name: r.name,
+    baseUrl: r.baseUrl,
+    gptEff: r.rechargeRateCny * r.gptRatio,
+    claudeEff: r.rechargeRateCny * r.claudeRatio,
+    uptimePct: r.uptimePct,
+    latencyMs: r.latencyMs,
+    isFeatured: r.isFeatured,
+    isOfficialListed: approvedKeys.has(normalizeUrlKey(r.baseUrl)),
+  }));
 
-    const paofuItems: PublicDirectoryPaofu[] = paofuBoards.map((b) => ({
-      id: b.id,
-      name: b.name,
-      models: b.models,
-      unitPriceCny: b.unitPriceCny,
-      settlementCycle: b.settlement,
-      status: b.status,
-    }));
+  const paofuItems: PublicDirectoryPaofu[] = data.paofuBoards.map((b) => ({
+    id: b.id,
+    name: b.name,
+    models: b.models,
+    unitPriceCny: b.unitPriceCny,
+    settlementCycle: b.settlement,
+    status: b.status,
+  }));
 
-    const subItems: PublicSubmissionRecord[] = submissions.map((sub) => ({
-      id: sub.id,
-      subType: sub.subType,
-      shopName: sub.shopName,
-      shopDomain: safeDomain(sub.shopUrl),
-      templateType: sub.templateType,
-      contactMasked: maskContact(sub.contact),
-      status: sub.status,
-      createdDate: new Date(sub.createdAt).toISOString().slice(0, 10),
-    }));
-
-    return { shops, relays: relayItems, paofuBoards: paofuItems, submissions: subItems };
-  });
+  const subItems: PublicSubmissionRecord[] = data.submissions.map((sub) => ({
+    id: sub.id,
+    subType: sub.subType,
+    shopName: sub.shopName,
+    shopDomain: safeDomain(sub.shopUrl),
+    templateType: sub.templateType,
+    contactMasked: maskContact(sub.contact),
+    status: sub.status,
+    createdDate: new Date(sub.createdAt).toISOString().slice(0, 10),
+  }));
 
   const jsonLd = [
     {
       "@context": "https://schema.org",
       "@type": "CollectionPage",
-      name: "查AI价 全网已收录 AI 担保卡网与中转渠道目录",
+      name: "查AI价 官方认证收录专区与全网担保渠道目录",
       url: `${siteUrl}/shops`,
-      description: `当前收录 ${data.shops.length} 家担保卡网与 ${data.relays.length} 家 API 中转站实时监控名录。`,
+      description: `展示 ${officialShowcase.length} 个官方认证收录展位与 ${shops.length} 家自动巡检担保店铺。`,
     },
     {
       "@context": "https://schema.org",
       "@type": "BreadcrumbList",
       itemListElement: [
         { "@type": "ListItem", position: 1, name: "首页", item: `${siteUrl}/` },
-        { "@type": "ListItem", position: 2, name: "收录渠道名录", item: `${siteUrl}/shops` },
+        { "@type": "ListItem", position: 2, name: "官方收录专区", item: `${siteUrl}/shops` },
       ],
     },
   ];
@@ -143,7 +158,13 @@ export default async function ShopsDirectoryPage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <ShopsDirectoryClient {...data} />
+      <ShopsDirectoryClient
+        officialShowcase={officialShowcase}
+        shops={shops}
+        relays={relayItems}
+        paofuBoards={paofuItems}
+        submissions={subItems}
+      />
     </>
   );
 }

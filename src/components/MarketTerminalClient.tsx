@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import type { ApprovedShowcaseItem } from "@/lib/approved-directory";
 import { ArrowRight, ExternalLink, Search, X } from "lucide-react";
 
 export interface MarketRowItem {
@@ -91,9 +92,11 @@ export function MarketTerminalClient({
   stats,
   ttkeyRelay,
   topPaofu,
+  officialShowcase = [],
 }: {
   rows: MarketRowItem[];
   shops: DirectoryShopItem[];
+  officialShowcase?: ApprovedShowcaseItem[];
   stats: {
     sourceCount: number;
     inStockCount: number;
@@ -573,6 +576,96 @@ export function MarketTerminalClient({
           })}
         </div>
       </section>
+
+      {/* 3.5. Dedicated Official Submitted & Approved Exhibition Zone (Distinguished from 241 auto-crawled shops) */}
+      {officialShowcase.length > 0 && (
+        <section className="rounded-2xl border-2 border-amber-200/80 bg-gradient-to-br from-amber-50/50 via-white to-slate-50/40 p-4 sm:p-5 shadow-2xs space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-base sm:text-[17px] font-extrabold text-slate-950">
+                  🏅 官方认证收录专区（商家主动入驻展位）
+                </h2>
+                <span className="rounded-full bg-amber-500 px-2.5 py-0.5 text-[10.5px] font-extrabold text-white tnum">
+                  已核验 {officialShowcase.length} 个展位
+                </span>
+              </div>
+              <p className="mt-0.5 text-xs text-slate-500">
+                经商户主动申请并由站长人工核验的认证渠道，与全网爬虫自动巡检的普通店铺明确区隔
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                href="/submit"
+                className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900 hover:bg-amber-100 transition"
+              >
+                + 免费申请入驻展位
+              </Link>
+              <Link
+                href="/shops"
+                className="inline-flex items-center gap-1 rounded-xl bg-slate-950 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-blue-700 transition"
+              >
+                查看全部收录专区 <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {officialShowcase.slice(0, 6).map((item) => {
+              const targetHref =
+                item.subType === "relay" && item.matchedRelayId
+                  ? `/go/relay/${item.matchedRelayId}?from=home_featured`
+                  : item.shopUrl;
+              return (
+                <a
+                  key={item.id}
+                  href={targetHref}
+                  target="_blank"
+                  rel="noopener noreferrer nofollow"
+                  className="group flex flex-col justify-between gap-2.5 rounded-xl border border-amber-200/80 bg-white p-3.5 hover:border-amber-400 hover:shadow-xs transition min-w-0"
+                >
+                  <div className="space-y-1.5 min-w-0">
+                    <div className="flex flex-wrap items-center justify-between gap-1">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-500 px-2 py-0 text-[10px] font-extrabold text-white">
+                        🏅 官方收录
+                      </span>
+                      <div className="flex items-center gap-1">
+                        <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0 text-[10px] font-bold text-slate-600">
+                          {item.platformBadge}
+                        </span>
+                        {item.matchedOfferCount !== null && item.matchedOfferCount > 0 && (
+                          <span className="rounded-full border border-emerald-200 bg-emerald-50 px-1.5 py-0 text-[10px] font-bold text-emerald-700 tnum">
+                            {item.matchedOfferCount}条现货
+                          </span>
+                        )}
+                        {item.matchedRelayLatencyMs !== null && item.matchedRelayLatencyMs > 0 && (
+                          <span className="rounded-full border border-emerald-200 bg-emerald-50 px-1.5 py-0 text-[10px] font-bold text-emerald-700 tnum">
+                            {item.matchedRelayLatencyMs}ms
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <div className="text-[13.5px] font-extrabold text-slate-950 group-hover:text-blue-700 transition truncate">
+                      {item.shopName}
+                    </div>
+                    <p className="text-[11.5px] text-slate-500 line-clamp-2 leading-relaxed break-words">
+                      {item.note}
+                    </p>
+                  </div>
+                  <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-[11px] font-bold">
+                    <span className="truncate text-slate-400 font-mono">
+                      {item.shopUrl.replace(/^https?:\/\//, "").slice(0, 32)}
+                    </span>
+                    <span className="shrink-0 inline-flex items-center gap-0.5 text-blue-700">
+                      直达 <ExternalLink className="h-3 w-3" />
+                    </span>
+                  </div>
+                </a>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* 4. Quick Cross-Link Strip for ZovoCard Self-Sub & AI Guides */}
       <section className="grid grid-cols-1 md:grid-cols-2 gap-3">
